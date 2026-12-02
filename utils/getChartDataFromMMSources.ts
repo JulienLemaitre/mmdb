@@ -19,25 +19,13 @@ export default function getChartDataFromMMSources({
     return [];
   }
 
-  let minDate: number = 2000;
-  let maxDate: number = 1000;
-  let maxNotesPerSecond: number = 0;
   const chartData: ChartDatum[] = [];
 
   mMSources.forEach((mMSource) => {
     const { year } = mMSource;
-    // Chart X axis is publication year — skip sources without a date
-    if (typeof year !== "number") {
-      return;
-    }
+    const isUndated = typeof year !== "number";
     mMSource.pieceVersions.forEach((pvs) => {
       const piece = pvs.pieceVersion.piece;
-      if (year < minDate) {
-        minDate = year;
-      }
-      if (year > maxDate) {
-        maxDate = year;
-      }
       const composer = piece.composer;
       const composerName = composer.firstName + " " + composer.lastName;
       const hasMultipleMovements = pvs.pieceVersion.movements.length > 1;
@@ -62,11 +50,11 @@ export default function getChartDataFromMMSources({
                 .replace(/fastest/g, "")
                 .replace(/NotesPerSecond/g, "")
                 .toLowerCase();
-              const mmData: any = { xVal: year };
+              const mmData: any = {
+                xVal: isUndated ? null : year,
+                isUndated,
+              };
               mmData.yVal = notesPerSecond[notesPerSecondElement];
-              if (mmData.yVal > maxNotesPerSecond) {
-                maxNotesPerSecond = mmData.yVal;
-              }
 
               mmData.meta = {
                 noteType,

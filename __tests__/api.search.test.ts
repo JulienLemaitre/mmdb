@@ -1,0 +1,253 @@
+export {};
+
+jest.mock("next/server", () => ({
+  NextResponse: {
+    json: (obj: unknown, init?: { status?: number }) => ({
+      ok: !init || !init.status || init.status < 400,
+      status: init?.status ?? 200,
+      json: async () => obj,
+    }),
+  },
+}));
+
+const mockHasMinimalRole = jest.fn();
+jest.mock("@/utils/server/hasMinimalRole", () => ({
+  hasMinimalRole: (...args: unknown[]) => mockHasMinimalRole(...args),
+}));
+
+const mockMMSourceFindMany = jest.fn();
+const mockTempoIndicationFindMany = jest.fn();
+const mockTempoCategoryFindMany = jest.fn();
+jest.mock("@/utils/server/db", () => ({
+  db: {
+    mMSource: {
+      findMany: (...args: unknown[]) => mockMMSourceFindMany(...args),
+    },
+    tempoIndication: {
+      findMany: (...args: unknown[]) => mockTempoIndicationFindMany(...args),
+    },
+    tempoCategory: {
+      findMany: (...args: unknown[]) => mockTempoCategoryFindMany(...args),
+    },
+  },
+}));
+
+jest.mock("@/utils/debugLogger", () => ({
+  prodLog: {
+    info: jest.fn(),
+  },
+}));
+
+const { POST: postSearch } = require("../app/api/search/route");
+const {
+  GET: getPublicTempoCategories,
+} = require("../app/api/getAll/tempoCategories/route");
+
+describe("POST /api/search", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockHasMinimalRole.mockResolvedValue(true);
+    mockMMSourceFindMany.mockResolvedValue([]);
+    mockTempoIndicationFindMany.mockResolvedValue([]);
+  });
+
+  it("returns 403 when user lacks minimal role and 401 on auth error", async () => {
+    mockHasMinimalRole.mockResolvedValueOnce(false);
+    const res403 = await postSearch({ json: async () => ({}) });
+    expect(res403.status).toBe(403);
+
+    mockHasMinimalRole.mockRejectedValueOnce(new Error("no session"));
+    const res401 = await postSearch({ json: async () => ({}) });
+    expect(res401.status).toBe(401);
+  });
+
+  it("keeps backward compatibility for year range only (excludes undated)", async () => {
+    const res = await postSearch({
+      json: async () => ({ startYear: 1850, endYear: 1920 }),
+    });
+    expect(res.status).toBe(200);
+    expect(mockMMSourceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          year: { gte: 1850, lte: 1920 },
+        },
+      }),
+    );
+  });
+
+  it("includes undated sources alongside a year range when includeUndated is true", async () => {
+    await postSearch({
+      json: async () => ({
+        startYear: 1850,
+        endYear: 1920,
+        includeUndated: true,
+      }),
+    });
+
+    expect(mockMMSourceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [{ year: { gte: 1850, lte: 1920 } }, { year: null }],
+        },
+      }),
+    );
+  });
+
+  it("supports open-ended searches with no years (with and without undated)", async () => {
+    await postSearch({
+      json: async () => ({ includeUndated: true }),
+    });
+    expect(mockMMSourceFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {},
+      }),
+    );
+
+    await postSearch({
+      json: async () => ({ includeUndated: false }),
+    });
+    expect(mockMMSourceFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          year: { not: null },
+        },
+      }),
+    );
+  });
+
+  it("supports single-bound year filter with undated sources", async () => {
+    await postSearch({
+      json: async () => ({ startYear: 1800, includeUndated: true }),
+    });
+    expect(mockMMSourceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [{ year: { gte: 1800 } }, { year: null }],
+        },
+      }),
+    );
+  });
+
+  it("filters by tempoCategoryIds across all linked tempo indications", async () => {
+    await postSearch({
+      json: async () => ({
+        startYear: 1850,
+        endYear: 1920,
+        tempoCategoryIds: ["cat-1", "cat-2"],
+      }),
+    });
+
+    expect(mockMMSourceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          year: { gte: 1850, lte: 1920 },
+          pieceVersions: {
+            some: {
+              pieceVersion: {
+                movements: {
+                  some: {
+                    sections: {
+                      some: {
+                        tempoIndication: {
+                          tempoCategories: {
+                            some: {
+                              tempoCategoryId: { in: ["cat-1", "cat-2"] },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+  });
+
+  it("filters by exact tempoIndicationIds and composer", async () => {
+    await postSearch({
+      json: async () => ({
+        tempoIndicationIds: ["ti-1"],
+        composer: { value: "comp-1", label: "Beethoven" },
+      }),
+    });
+
+    expect(mockMMSourceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          pieceVersions: {
+            some: {
+              pieceVersion: {
+                piece: { composer: { id: "comp-1" } },
+                movements: {
+                  some: {
+                    sections: {
+                      some: {
+                        tempoIndication: {
+                          id: { in: ["ti-1"] },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+  });
+});
+
+describe("GET /api/getAll/tempoCategories", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("returns tempo categories ordered by rank with indication counts and ids", async () => {
+    mockTempoCategoryFindMany.mockResolvedValueOnce([
+      {
+        id: "cat-1",
+        name: "Very Slow",
+        rank: 1,
+        tempoIndications: [
+          { tempoIndicationId: "ti-1" },
+          { tempoIndicationId: "ti-2" },
+        ],
+      },
+      {
+        id: "cat-2",
+        name: "Fast",
+        rank: 5,
+        tempoIndications: [],
+      },
+    ]);
+
+    const res = await getPublicTempoCategories();
+    expect(res.status).toBe(200);
+    expect(mockTempoCategoryFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { rank: "asc" },
+      }),
+    );
+    expect(await res.json()).toEqual([
+      {
+        id: "cat-1",
+        name: "Very Slow",
+        rank: 1,
+        tempoIndicationCount: 2,
+        tempoIndicationIds: ["ti-1", "ti-2"],
+      },
+      {
+        id: "cat-2",
+        name: "Fast",
+        rank: 5,
+        tempoIndicationCount: 0,
+        tempoIndicationIds: [],
+      },
+    ]);
+  });
+});

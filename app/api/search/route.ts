@@ -31,32 +31,83 @@ export async function POST(req: NextRequest) {
   const {
     startYear,
     endYear,
+    includeUndated,
     tempoIndicationIds = [],
+    tempoCategoryIds = [],
     composer,
   } = body as SearchFormInput;
+
+  const parsedStartYear =
+    typeof startYear === "number" && !Number.isNaN(startYear)
+      ? startYear
+      : null;
+  const parsedEndYear =
+    typeof endYear === "number" && !Number.isNaN(endYear) ? endYear : null;
+  const hasYearRange = parsedStartYear !== null || parsedEndYear !== null;
+
+  const yearRangeFilter = {
+    ...(parsedStartYear !== null ? { gte: parsedStartYear } : {}),
+    ...(parsedEndYear !== null ? { lte: parsedEndYear } : {}),
+  };
+
+  let yearWhereClause: Record<string, unknown> = {};
+  if (hasYearRange) {
+    if (includeUndated === true) {
+      yearWhereClause = {
+        OR: [{ year: yearRangeFilter }, { year: null }],
+      };
+    } else {
+      yearWhereClause = {
+        year: yearRangeFilter,
+      };
+    }
+  } else if (includeUndated === false) {
+    yearWhereClause = {
+      year: { not: null },
+    };
+  }
+
   const hasTempoIndicationIds = tempoIndicationIds.length > 0;
+  const hasTempoCategoryIds = tempoCategoryIds.length > 0;
+  const hasTempoFilter = hasTempoIndicationIds || hasTempoCategoryIds;
+
+  const tempoIndicationWhere =
+    hasTempoIndicationIds && hasTempoCategoryIds
+      ? {
+          OR: [
+            { id: { in: tempoIndicationIds } },
+            {
+              tempoCategories: {
+                some: { tempoCategoryId: { in: tempoCategoryIds } },
+              },
+            },
+          ],
+        }
+      : hasTempoIndicationIds
+        ? { id: { in: tempoIndicationIds } }
+        : {
+            tempoCategories: {
+              some: { tempoCategoryId: { in: tempoCategoryIds } },
+            },
+          };
 
   const mMSources = await db.mMSource.findMany({
     where: {
-      year: { gte: startYear, lte: endYear },
-      ...((hasTempoIndicationIds || composer) && {
+      ...yearWhereClause,
+      ...((hasTempoFilter || composer) && {
         pieceVersions: {
           some: {
             pieceVersion: {
               ...(composer
                 ? { piece: { composer: { id: composer.value } } }
                 : {}),
-              ...(hasTempoIndicationIds
+              ...(hasTempoFilter
                 ? {
                     movements: {
                       some: {
                         sections: {
                           some: {
-                            tempoIndication: {
-                              id: {
-                                in: tempoIndicationIds,
-                              },
-                            },
+                            tempoIndication: tempoIndicationWhere,
                           },
                         },
                       },

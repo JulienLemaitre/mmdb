@@ -327,17 +327,29 @@ export type MetronomeMarkInput =
       noMM: true;
     });
 
+export type TempoCategoryOption = {
+  id: string;
+  name: string;
+  rank: number;
+  tempoIndicationCount: number;
+  tempoIndicationIds: string[];
+};
+
 export type SearchFormInput = {
-  startYear: number;
-  endYear: number;
+  startYear?: number | null;
+  endYear?: number | null;
+  includeUndated?: boolean;
   tempoIndicationIds?: string[];
+  tempoCategoryIds?: string[];
   composer?: OptionInput | null;
 };
 
 export type SearchFormState = {
   startYear: string;
   endYear: string;
+  includeUndated?: boolean;
   tempoIndicationIds?: string[];
+  tempoCategoryIds?: string[];
   composer?: OptionInput | null;
 };
 

@@ -1,6 +1,13 @@
+export type UndatedDisplayMode =
+  | "none"
+  | "right-band"
+  | "left-band"
+  | "side-panel";
+
 export type ChartDatum = {
   noteType: "structural" | "repeated" | "ornamental" | "staccato";
-  xVal: number;
+  xVal: number | null;
+  isUndated: boolean;
   yVal: number;
   meta: {
     noteType: "structural" | "repeated" | "ornamental" | "staccato";

@@ -145,9 +145,22 @@ export function useToastNotification() {
 
   const { dispatch } = context;
 
-  return {
-    ...context,
-    notify: (type, message) => notify(dispatch, type, message),
-    closeNotification: (id) => closeNotification(dispatch, id),
-  };
+  const notifyCallback = useCallback(
+    (type, message) => notify(dispatch, type, message),
+    [dispatch],
+  );
+
+  const closeNotificationCallback = useCallback(
+    (id) => closeNotification(dispatch, id),
+    [dispatch],
+  );
+
+  return useMemo(
+    () => ({
+      ...context,
+      notify: notifyCallback,
+      closeNotification: closeNotificationCallback,
+    }),
+    [context, notifyCallback, closeNotificationCallback],
+  );
 }
