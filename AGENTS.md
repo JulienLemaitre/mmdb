@@ -104,7 +104,7 @@ invalidates piece and pieceVersion; changing piece invalidates pieceVersion).
 `{ version: LOCAL_STORAGE_SCHEMA_VERSION, payload }` and silently drops incompatible data on read. **Bump
 `LOCAL_STORAGE_SCHEMA_VERSION` whenever a persisted form state's shape changes.**
 
-### MM Source data display
+### MM Source data display - Explore interface
 
 When there is a change to the MM Source data structure or fields, the display must be updated to reflect the change.
 There are many places where the MM Source data is displayed:

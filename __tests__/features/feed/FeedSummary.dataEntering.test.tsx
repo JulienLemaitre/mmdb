@@ -33,6 +33,11 @@ jest.mock("next-auth/react", () => ({
   }),
 }));
 
+jest.mock("next/dynamic", () => () => {
+  const InfoModal = require("@/ui/modal/InfoModal").default;
+  return InfoModal;
+});
+
 describe("FeedSummary - data-entering mode", () => {
   const mockState: FeedFormState = {
     mMSourceDescription: {
@@ -145,7 +150,7 @@ describe("FeedSummary - data-entering mode", () => {
     ).toBeInTheDocument();
   });
 
-  it("submits to /api/feedForm, purges drafts immediately upon success response, sends email, and closes modal cleanly", async () => {
+  it("submits to /api/feedForm, purges drafts immediately upon success response, and closes modal cleanly", async () => {
     (fetchAPI as jest.Mock).mockResolvedValue({
       mMSourceFromDb: { id: "src-1", title: "Sonata No. 1" },
     });
@@ -182,24 +187,12 @@ describe("FeedSummary - data-entering mode", () => {
       "feedForm",
     ]);
 
-    // Check success email call
-    await waitFor(() => {
-      expect(fetchAPI).toHaveBeenCalledWith(
-        "/api/sendEmail",
-        {
-          body: {
-            type: "FeedForm SUCCESS",
-            mMSourceFromDb: { id: "src-1", title: "Sonata No. 1" },
-          },
-        },
-        "valid-token",
-      );
-    });
-
     // Check modal
-    expect(
-      screen.getByText(/Your Metronome Mark Source and all the related data has been saved successfully/i),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Your Metronome Mark Source and all the related data has been saved successfully/i),
+      ).toBeInTheDocument();
+    });
     const modalTitle = screen.getByRole("heading", { level: 3, name: /success/i });
     expect(modalTitle).toBeInTheDocument();
     expect(modalTitle).toHaveClass("text-success");
@@ -211,18 +204,8 @@ describe("FeedSummary - data-entering mode", () => {
     expect(screen.queryByRole("heading", { level: 3, name: /error/i })).not.toBeInTheDocument();
   });
 
-  it("submits successfully and purges local storage drafts even if sendEmail rejects or fails", async () => {
-    (fetchAPI as jest.Mock).mockImplementation((url: string) => {
-      if (url === "/api/feedForm") {
-        return Promise.resolve({
-          mMSourceFromDb: { id: "src-1", title: "Sonata No. 1" },
-        });
-      }
-      if (url === "/api/sendEmail") {
-        return Promise.reject(new Error("Email service unavailable"));
-      }
-      return Promise.resolve({});
-    });
+  it("handles network rejection from /api/feedForm: shows error modal and does NOT reset local storage", async () => {
+    (fetchAPI as jest.Mock).mockRejectedValue(new Error("Network error"));
 
     render(
       <FormSessionProvider session={{ mode: "data-entering" }}>
@@ -238,33 +221,16 @@ describe("FeedSummary - data-entering mode", () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(fetchAPI).toHaveBeenCalledWith(
-        "/api/feedForm",
-        expect.anything(),
-        "valid-token",
-      );
+      expect(screen.getByText(/Network error/i)).toBeInTheDocument();
     });
-
-    // Drafts must still be purged
-    expect(localStorageRemoveItems).toHaveBeenCalledWith([
-      "singlePieceVersionForm",
-      "collectionPieceVersionForm",
-      "feedForm",
-    ]);
-
-    // Success modal must still be shown without crashing or switching to error
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Your Metronome Mark Source and all the related data has been saved successfully/i),
-      ).toBeInTheDocument();
-    });
-    const modalTitle = screen.getByRole("heading", { level: 3, name: /success/i });
+    const modalTitle = screen.getByRole("heading", { level: 3, name: /error/i });
     expect(modalTitle).toBeInTheDocument();
-    expect(modalTitle).toHaveClass("text-success");
-    expect(screen.queryByRole("heading", { level: 3, name: /error/i })).not.toBeInTheDocument();
+    expect(modalTitle).toHaveClass("text-error");
+
+    expect(localStorageRemoveItems).not.toHaveBeenCalled();
   });
 
-  it("handles error response: sends error email, shows error modal, does NOT reset local storage", async () => {
+  it("handles error response: shows error modal, does NOT reset local storage", async () => {
     (fetchAPI as jest.Mock).mockResolvedValue({
       error: "Validation failed",
       status: 400,
@@ -284,21 +250,8 @@ describe("FeedSummary - data-entering mode", () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(fetchAPI).toHaveBeenCalledWith(
-        "/api/sendEmail",
-        expect.objectContaining({
-          body: expect.objectContaining({
-            type: "FeedForm ERROR",
-            error: "Validation failed",
-          }),
-        }),
-        "valid-token",
-      );
+      expect(screen.getByText(/Validation failed/i)).toBeInTheDocument();
     });
-
-    expect(
-      screen.getByText(/Validation failed/i),
-    ).toBeInTheDocument();
     const modalTitle = screen.getByRole("heading", { level: 3, name: /error/i });
     expect(modalTitle).toBeInTheDocument();
     expect(modalTitle).toHaveClass("text-error");

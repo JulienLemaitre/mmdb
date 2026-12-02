@@ -8,6 +8,7 @@ export const URL_API_GETALL_COMPOSER_PIECES = "/api/getAll/composerPieces";
 export const URL_API_GETALL_PIECE_PIECE_VERSIONS =
   "/api/getAll/piecePieceVersions";
 export const URL_API_GETALL_TEMPO_INDICATIONS = "/api/getAll/tempoIndications";
+export const URL_API_GETALL_TEMPO_CATEGORIES = "/api/getAll/tempoCategories";
 export const URL_API_GETALL_PERSONS_AND_ORGANIZATIONS =
   "/api/getAll/personsAndOrganizations";
 export const URL_API_GETMANY_PIECEVERSIONS = "/api/pieceVersion/getMany";
@@ -29,6 +30,7 @@ export const GET_URL_API_SOURCE_EDIT_ABORT = (sourceId: string) =>
 
 export const URL_HOME = "/";
 export const URL_EXPLORE = "/explore";
+export const URL_EXPLORE_PLAYGROUND = "/explore-playground";
 export const URL_FEED = "/feed";
 export const URL_DASHBOARD = "/dashboard";
 export const URL_REVIEW_LIST = "/review";

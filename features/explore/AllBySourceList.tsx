@@ -3,7 +3,7 @@
 import ChartWithNoteTypeFilter from "@/features/explore/ChartWithNoteTypeFilter";
 import React, { useState } from "react";
 import MMSourceSummary from "@/features/explore/MMSourceSummary";
-import { ChartDatum } from "@/types/chartTypes";
+import { ChartDatum, UndatedDisplayMode } from "@/types/chartTypes";
 import { TempoIndication } from "@/types/prismaSelections";
 import { MMSourceFull } from "@/types/dbTypes";
 
@@ -14,6 +14,8 @@ export default function AllBySourceList({
   last,
   message,
   tempoIndicationIds = [],
+  undatedDisplayMode = "right-band",
+  showUndatedToggle = false,
 }: {
   mMSources: MMSourceFull[];
   tempoIndicationList: TempoIndication[];
@@ -21,6 +23,8 @@ export default function AllBySourceList({
   last?: string;
   message?: string;
   tempoIndicationIds?: string[];
+  undatedDisplayMode?: UndatedDisplayMode;
+  showUndatedToggle?: boolean;
 }) {
   const [sortBySpeed, setSortBySpeed] = useState(true);
 
@@ -37,7 +41,11 @@ export default function AllBySourceList({
         </div>
       )}
 
-      <ChartWithNoteTypeFilter chartData={chartData} />
+      <ChartWithNoteTypeFilter
+        chartData={chartData}
+        undatedDisplayMode={undatedDisplayMode}
+        showUndatedToggle={showUndatedToggle}
+      />
 
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium">Order segments by:</span>

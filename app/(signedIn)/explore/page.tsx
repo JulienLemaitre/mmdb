@@ -28,6 +28,7 @@ import {
 import { formatPersonOption, getPersonOption } from "@/features/composer/utils";
 import { filterPersonOption } from "@/utils/selectFilterOption";
 import { MMSourceFull, MMSourceSearchResult } from "@/types/dbTypes";
+import { URL_EXPLORE_PLAYGROUND } from "@/utils/routes";
 
 // TODO: What do we want in addition to what is already there:
 //  1. Show all mms that result in speeds of more / less than X notes per second with a selection of note type (strutural, repeated etc.) e.g. show me all Sources that have MMs that result in more than 15 nps (structural)
@@ -156,11 +157,19 @@ function SearchPage() {
 
   return (
     <div className="w-full p-8">
-      <div className="flex gap-4">
+      <div className="flex items-center gap-4">
         <h1 className="flex-1 mb-4 text-4xl font-bold">{`Search for scores`}</h1>
-        <Link href="/explore/allBySource/30" className={`link link-primary`}>
-          See latest data in the database
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/explore/allBySource/30" className={`link link-primary`}>
+            See latest data in the database
+          </Link>
+          <Link
+            href={URL_EXPLORE_PLAYGROUND}
+            className="btn btn-outline btn-secondary btn-sm"
+          >
+            UX Playground
+          </Link>
+        </div>
       </div>
 
       <form
