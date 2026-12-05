@@ -25,31 +25,28 @@ npm run dev
 
 ## How can I make a dump of the production database and download it
 
-You can create a backup of your Neon database using the `pg_dump` utility.[(1)](https://neon.com/docs/manage/backup-pg-dump)
+1. In the Neon Project Dashboard, click **Connect** and uncheck **Connection pooling** to get the direct connection string.
+2. Run:
 
-First, install `pg_dump` if you don't have it. You can verify by running `pg_dump -V`.[(1)](https://neon.com/docs/manage/backup-pg-dump) It's recommended to use the latest versions and ensure the client version matches your Neon project's Postgres version.[(1)](https://neon.com/docs/manage/backup-pg-dump)
-
-Next, get your connection string from your Neon Project Dashboard by clicking the **Connect** button.[(1)](https://neon.com/docs/manage/backup-pg-dump) Make sure to deselect the **Connection pooling** option - you need a direct connection string, not a pooled one.[(1)](https://neon.com/docs/manage/backup-pg-dump)
-
-Your connection string should look like this:[(1)](https://neon.com/docs/manage/backup-pg-dump)
-
-```
-postgresql://alex:AbC123dEf@ep-cool-darkness-123456.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
-```
-[(1)](https://neon.com/docs/manage/backup-pg-dump)
-
-Then run this command to create your backup:[(1)](https://neon.com/docs/manage/backup-pg-dump)
-
-```
+```bash
 pg_dump -Fc -v -d "<neon_database_connection_string>" -f <dump_file_name>
 ```
-[(1)](https://neon.com/docs/manage/backup-pg-dump)
 
-The flags mean:[(2)](https://neon.com/postgresql/postgresql-administration/postgresql-backup-database#introduction-to-postgresql-backup)
+## Automated Weekly Database Backup
 
-- `-Fc`: Creates a custom format archive suitable for input into pg_restore
-- `-v`: Runs in verbose mode
-- `-d`: Specifies the database connection string
-- `-f`: Specifies the output file name
+A local automation dumps the Neon production database with `pg_dump`, saves it to `~/Documents/MMDB/db_dump`, uploads it to the shared Google Drive folder (`Database dump`) via `rclone` (remote `gdrive-mmdb`), and sends a desktop notification (`notify-send`).
 
-This will create a backup file locally where you're running the command.[(1)](https://neon.com/docs/manage/backup-pg-dump)
+### Files
+- **Backup script**: `~/.local/bin/mmdb-neon-backup.sh`
+- **Config & secrets (`chmod 600`)**: `~/.config/mmdb-backup/neon.env` (Neon URL, local dump directory, `rclone` remote, Drive folder ID)
+- **Systemd units**: `~/.config/systemd/user/mmdb-neon-backup.service` and `~/.config/systemd/user/mmdb-neon-backup.timer`
+
+### Schedule
+- Triggered every **Monday at 10:00** by the `systemd --user` timer (`OnCalendar=Mon *-*-* 10:00:00`).
+- `Persistent=true` catches up on the next login if the machine was off; the service retries up to 3 times on failure.
+
+### Manage
+- **Run manually**: `systemctl --user start mmdb-neon-backup.service`
+- **Check next run / logs**: `systemctl --user list-timers mmdb-neon-backup.timer` and `journalctl --user -u mmdb-neon-backup.service -n 50`
+- **Modify**: edit `~/.local/bin/mmdb-neon-backup.sh` or `~/.config/mmdb-backup/neon.env` directly; if you edit the `.timer` or `.service` unit, reload with `systemctl --user daemon-reload`
+- **Stop / disable**: `systemctl --user disable --now mmdb-neon-backup.timer` (re-enable with `enable --now`)
