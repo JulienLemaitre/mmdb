@@ -90,7 +90,6 @@ export const config = {
     "/dashboard/:path*",
     "/feed/:path*",
     "/explore/:path*",
-    "/explore-playground/:path*",
     "/review/:path*",
   ],
 };

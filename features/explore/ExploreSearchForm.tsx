@@ -11,31 +11,50 @@ import {
 } from "@/context/toastNotification";
 import { formatPersonOption, getPersonOption } from "@/features/composer/utils";
 import { filterPersonOption } from "@/utils/selectFilterOption";
-import TempoCategorySelector from "@/features/explore/playground/TempoCategorySelector";
-import TempoTextSearchPanel from "@/features/explore/playground/TempoTextSearchPanel";
+import TempoCategorySelector from "@/features/explore/TempoCategorySelector";
+import TempoTextSearchPanel from "@/features/explore/TempoTextSearchPanel";
 import {
+  ExploreSearchFormOutput,
+  ExploreSearchFormValues,
+  ExploreSearchPayload,
+  exploreSearchSchema,
   formatSearchSummary,
-  PlaygroundFormOutput,
-  PlaygroundFormValues,
-  playgroundSearchSchema,
-  PlaygroundVariantProps,
   resolveCategoryIndicationIds,
-} from "@/features/explore/playground/types";
-import { SearchFormInput, TempoIndicationState } from "@/types/formTypes";
+} from "@/features/explore/searchUtils";
+import {
+  PersonState,
+  SearchFormInput,
+  TempoCategoryOption,
+  TempoIndicationState,
+} from "@/types/formTypes";
 
-export default function ExploreVariantWorkbench({
+export type ExploreSearchFormProps = {
+  composers: PersonState[];
+  tempoIndications: TempoIndicationState[];
+  tempoCategories: TempoCategoryOption[];
+  isSearching: boolean;
+  resultCount: number | null;
+  onSearch: (payload: ExploreSearchPayload) => Promise<boolean>;
+};
+
+export default function ExploreSearchForm({
   composers,
   tempoIndications,
   tempoCategories,
   isSearching,
+  resultCount,
   onSearch,
-}: PlaygroundVariantProps) {
+}: ExploreSearchFormProps) {
   const { notify } = useToastNotification();
   const [tempoTab, setTempoTab] = useState<"categories" | "text">("categories");
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedIndications, setSelectedIndications] = useState<
     TempoIndicationState[]
   >([]);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [lastSubmittedSummary, setLastSubmittedSummary] = useState<
+    string | null
+  >(null);
 
   const {
     register,
@@ -44,8 +63,8 @@ export default function ExploreVariantWorkbench({
     setValue,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<PlaygroundFormValues, unknown, PlaygroundFormOutput>({
-    resolver: zodResolver(playgroundSearchSchema),
+  } = useForm<ExploreSearchFormValues, unknown, ExploreSearchFormOutput>({
+    resolver: zodResolver(exploreSearchSchema),
     defaultValues: {
       startYear: "",
       endYear: "",
@@ -80,7 +99,15 @@ export default function ExploreVariantWorkbench({
         tempoCategories,
         selectedCategoryIds,
       ).length;
-      tempoSummary = `${selectedCategoryIds.length} tempo categor${selectedCategoryIds.length > 1 ? "ies" : "y"} (${coveredCount} indications)`;
+      const selectedNames = tempoCategories
+        .filter((c) => selectedCategoryIds.includes(c.id))
+        .sort((a, b) => a.rank - b.rank)
+        .map((c) => c.name);
+      if (selectedNames.length > 0 && selectedNames.length <= 3) {
+        tempoSummary = `Categories: ${selectedNames.join(", ")} (${coveredCount} indications)`;
+      } else {
+        tempoSummary = `${selectedCategoryIds.length} tempo categor${selectedCategoryIds.length > 1 ? "ies" : "y"} (${coveredCount} indications)`;
+      }
     } else if (tempoTab === "text" && selectedIndications.length > 0) {
       tempoSummary = `${selectedIndications.length} exact tempo indication${selectedIndications.length > 1 ? "s" : ""}`;
     }
@@ -124,7 +151,7 @@ export default function ExploreVariantWorkbench({
     setTempoTab("text");
   };
 
-  const onSubmit = async (data: PlaygroundFormOutput) => {
+  const onSubmit = async (data: ExploreSearchFormOutput) => {
     const startYear =
       typeof data.startYear === "number" && !Number.isNaN(data.startYear)
         ? data.startYear
@@ -153,11 +180,16 @@ export default function ExploreVariantWorkbench({
       input.tempoIndicationIds = effectiveTempoIndicationIds;
     }
 
-    await onSearch({
+    const succeeded = await onSearch({
       input,
       effectiveTempoIndicationIds,
       summaryLabel: liveSummary,
     });
+
+    if (succeeded) {
+      setLastSubmittedSummary(liveSummary);
+      setIsCollapsed(true);
+    }
   };
 
   const onError = (formErrors: Record<string, { message?: string }>) => {
@@ -171,6 +203,28 @@ export default function ExploreVariantWorkbench({
   };
 
   const loading = isSubmitting || isSearching;
+
+  if (isCollapsed && lastSubmittedSummary) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-base-100 border border-base-300 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">{lastSubmittedSummary}</span>
+          {resultCount !== null && (
+            <span className="badge badge-sm badge-neutral">
+              {resultCount === 1 ? "1 source" : `${resultCount} sources`}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsCollapsed(false)}
+          className="btn btn-outline btn-xs"
+        >
+          Edit search
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form
@@ -203,6 +257,7 @@ export default function ExploreVariantWorkbench({
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="number"
+                aria-label="Start year"
                 placeholder="From (e.g. 1850)"
                 className={`input input-sm input-bordered w-full ${
                   errors.startYear ? "input-error" : ""
@@ -211,6 +266,7 @@ export default function ExploreVariantWorkbench({
               />
               <input
                 type="number"
+                aria-label="End year"
                 placeholder="To (e.g. 1920)"
                 className={`input input-sm input-bordered w-full ${
                   errors.endYear ? "input-error" : ""
@@ -238,7 +294,7 @@ export default function ExploreVariantWorkbench({
           <div>
             <ControlledSelect
               name="composer"
-              id="composer-workbench"
+              id="composer-explore"
               label="Composer"
               control={control}
               options={composerOptions}
@@ -272,6 +328,15 @@ export default function ExploreVariantWorkbench({
             >
               Reset all
             </button>
+            {lastSubmittedSummary && (
+              <button
+                type="button"
+                onClick={() => setIsCollapsed(true)}
+                className="btn btn-ghost btn-sm"
+              >
+                Collapse
+              </button>
+            )}
           </div>
         </div>
       </div>

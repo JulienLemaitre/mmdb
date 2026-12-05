@@ -3,6 +3,99 @@ import ResponsiveScatterPlot from "@/features/explore/ResponsiveScatterPlot";
 import React, { useMemo, useState } from "react";
 import { ChartDatum, UndatedDisplayMode } from "@/types/chartTypes";
 
+type NoteTypeKey = ChartDatum["noteType"];
+
+type NoteTypeConfig = {
+  key: NoteTypeKey;
+  label: string;
+  color: string;
+};
+
+const NOTE_TYPE_CONFIGS: NoteTypeConfig[] = [
+  { key: "structural", label: "Structural", color: "#00569c" },
+  { key: "repeated", label: "Repeated", color: "#eb39ff" },
+  { key: "ornamental", label: "Ornamental", color: "#fdb925" },
+  { key: "staccato", label: "Staccato", color: "#07a800" },
+];
+
+const SHAPE_OUTLINE_COLOR = "#cbd5e1";
+
+function NoteTypeShapeCheckbox({
+  noteType,
+  color,
+  checked,
+}: {
+  noteType: NoteTypeKey;
+  color: string;
+  checked: boolean;
+}) {
+  const checkmarkPath =
+    noteType === "ornamental"
+      ? "M8.5 14.5 L11.1 17.2 L15.6 12"
+      : noteType === "repeated"
+        ? "M8.2 12.3 L10.9 15 L16 9.5"
+        : "M7.5 12.5 L10.7 15.7 L16.5 8.8";
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="w-6 h-6 shrink-0 transition-transform duration-150 group-hover:scale-105"
+      aria-hidden="true"
+    >
+      {noteType === "structural" && (
+        <circle
+          cx="12"
+          cy="12"
+          r="9.5"
+          fill="transparent"
+          stroke={SHAPE_OUTLINE_COLOR}
+          strokeWidth="1.75"
+        />
+      )}
+      {noteType === "repeated" && (
+        <polygon
+          points="12,1.5 21.5,12 12,22.5 2.5,12"
+          fill="transparent"
+          stroke={SHAPE_OUTLINE_COLOR}
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
+      )}
+      {noteType === "ornamental" && (
+        <polygon
+          points="12,2 22.5,20.5 1.5,20.5"
+          fill="transparent"
+          stroke={SHAPE_OUTLINE_COLOR}
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
+      )}
+      {noteType === "staccato" && (
+        <rect
+          x="2.5"
+          y="2.5"
+          width="19"
+          height="19"
+          rx="2"
+          fill="transparent"
+          stroke={SHAPE_OUTLINE_COLOR}
+          strokeWidth="1.75"
+        />
+      )}
+      {checked && (
+        <path
+          d={checkmarkPath}
+          fill="none"
+          stroke={color}
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  );
+}
+
 type ChartWithNoteTypeFilterProps = {
   chartData: ChartDatum[];
   undatedDisplayMode?: UndatedDisplayMode;
@@ -14,7 +107,7 @@ export default function ChartWithNoteTypeFilter({
   undatedDisplayMode = "right-band",
   showUndatedToggle = false,
 }: ChartWithNoteTypeFilterProps) {
-  const [notesToShow, setNotesToShow] = useState({
+  const [notesToShow, setNotesToShow] = useState<Record<NoteTypeKey, boolean>>({
     structural: true,
     repeated: true,
     ornamental: true,
@@ -48,32 +141,36 @@ export default function ChartWithNoteTypeFilter({
           undatedDisplayMode={effectiveUndatedMode}
         />
       </div>
-      <div className="flex flex-wrap justify-center w-full border-2 border-gray-300 dark:border-gray-900 dark:text-gray-300 px-4 py-2 mt-0 mb-4 gap-3 items-center">
+      <div className="flex flex-wrap justify-center w-full border-2 border-gray-300 dark:border-gray-900 dark:text-gray-300 px-4 py-2 mt-0 mb-4 gap-4 items-center">
         <div>{`Note types filter :`}</div>
-        {["Structural", "Repeated", "Ornamental", "Staccato"].map(
-          (noteType) => (
-            <div className="form-control" key={noteType}>
-              <label className="label cursor-pointer p-0">
-                <span className="label-text mr-2">{noteType}</span>
+        {NOTE_TYPE_CONFIGS.map(({ key, label, color }) => {
+          const checked = notesToShow[key];
+          return (
+            <div className="form-control" key={key}>
+              <label className="label group cursor-pointer p-0.5 gap-2 flex items-center select-none">
                 <input
                   type="checkbox"
-                  checked={
-                    notesToShow[
-                      noteType.toLowerCase() as keyof typeof notesToShow
-                    ]
-                  }
-                  className="checkbox checkbox-xs"
+                  checked={checked}
+                  className="sr-only peer"
                   onChange={(e) => {
                     setNotesToShow((cur) => ({
                       ...cur,
-                      [noteType.toLowerCase()]: e.target.checked,
+                      [key]: e.target.checked,
                     }));
                   }}
                 />
+                <span className="inline-flex items-center justify-center rounded peer-focus-visible:ring-2 peer-focus-visible:ring-primary/60">
+                  <NoteTypeShapeCheckbox
+                    noteType={key}
+                    color={color}
+                    checked={checked}
+                  />
+                </span>
+                <span className="label-text">{label}</span>
               </label>
             </div>
-          ),
-        )}
+          );
+        })}
         {showUndatedToggle && undatedSourceCount > 0 && (
           <div className="form-control pl-3 ml-1 border-l border-gray-300 dark:border-gray-700">
             <label className="label cursor-pointer p-0">

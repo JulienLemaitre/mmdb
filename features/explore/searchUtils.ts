@@ -1,9 +1,7 @@
 import { z } from "zod";
 import {
-  PersonState,
   SearchFormInput,
   TempoCategoryOption,
-  TempoIndicationState,
 } from "@/types/formTypes";
 import { zodOption, zodYear } from "@/types/zodTypes";
 
@@ -18,7 +16,7 @@ const optionalYearField = z
     return val;
   });
 
-export const playgroundSearchSchema = z
+export const exploreSearchSchema = z
   .object({
     startYear: optionalYearField,
     endYear: optionalYearField,
@@ -43,24 +41,13 @@ export const playgroundSearchSchema = z
     },
   );
 
-export type PlaygroundFormValues = z.input<typeof playgroundSearchSchema>;
-export type PlaygroundFormOutput = z.output<typeof playgroundSearchSchema>;
+export type ExploreSearchFormValues = z.input<typeof exploreSearchSchema>;
+export type ExploreSearchFormOutput = z.output<typeof exploreSearchSchema>;
 
-export type PlaygroundVariantId = "segmented" | "workbench" | "compact";
-
-export type PlaygroundSearchPayload = {
+export type ExploreSearchPayload = {
   input: SearchFormInput;
   effectiveTempoIndicationIds: string[];
   summaryLabel: string;
-};
-
-export type PlaygroundVariantProps = {
-  composers: PersonState[];
-  tempoIndications: TempoIndicationState[];
-  tempoCategories: TempoCategoryOption[];
-  isSearching: boolean;
-  resultCount: number | null;
-  onSearch: (payload: PlaygroundSearchPayload) => Promise<void>;
 };
 
 export function resolveCategoryIndicationIds(

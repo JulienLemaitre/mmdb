@@ -3,8 +3,8 @@
  */
 import React, { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import TempoCategorySelector from "@/features/explore/playground/TempoCategorySelector";
-import TempoTextSearchPanel from "@/features/explore/playground/TempoTextSearchPanel";
+import TempoCategorySelector from "@/features/explore/TempoCategorySelector";
+import TempoTextSearchPanel from "@/features/explore/TempoTextSearchPanel";
 import { TempoCategoryOption, TempoIndicationState } from "@/types/formTypes";
 
 const mockCategories: TempoCategoryOption[] = [

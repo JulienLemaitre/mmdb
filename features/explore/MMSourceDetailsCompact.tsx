@@ -16,6 +16,16 @@ export default function MMSourceDetailsCompact({
   tempoIndicationIds?: string[];
   completedCollectionIds?: string[];
 }) {
+  const matchesTempoFilter = (section: any) => {
+    if (tempoIndicationIds.length === 0) return true;
+    const sectionTempoIndicationId =
+      section?.tempoIndicationId ?? section?.tempoIndication?.id;
+    return (
+      typeof sectionTempoIndicationId === "string" &&
+      tempoIndicationIds.includes(sectionTempoIndicationId)
+    );
+  };
+
   // Utility function to organize piece versions into groups by collection
   // Adapted from FeedSummary.tsx
   function processPieceVersionsForDisplay(pieceVersions: any[]) {
@@ -43,9 +53,7 @@ export default function MMSourceDetailsCompact({
       // Filter pieceVersion based on whether it contains any of the selected tempo indications
       if (tempoIndicationIds.length > 0) {
         const hasMatchingSection = pieceVersion.movements?.some((mv: any) =>
-          mv.sections?.some((section: any) =>
-            tempoIndicationIds.includes(section?.tempoIndication?.id),
-          ),
+          mv.sections?.some((section: any) => matchesTempoFilter(section)),
         );
         if (!hasMatchingSection) return;
       }
@@ -160,9 +168,7 @@ export default function MMSourceDetailsCompact({
                                 if (tempoIndicationIds.length === 0)
                                   return true;
                                 return mv.sections?.some((section: any) =>
-                                  tempoIndicationIds.includes(
-                                    section?.tempoIndication?.id,
-                                  ),
+                                  matchesTempoFilter(section),
                                 );
                               })
                               .map((movement: any) => (
@@ -188,13 +194,9 @@ export default function MMSourceDetailsCompact({
 
                                   <div className="ml-1 space-y-1 py-1">
                                     {movement.sections
-                                      ?.filter((section: any) => {
-                                        if (tempoIndicationIds.length === 0)
-                                          return true;
-                                        return tempoIndicationIds.includes(
-                                          section?.tempoIndication?.id,
-                                        );
-                                      })
+                                      ?.filter((section: any) =>
+                                        matchesTempoFilter(section),
+                                      )
                                       .map((section: any) => (
                                         <SectionDetail
                                           key={section.id}
@@ -260,9 +262,7 @@ export default function MMSourceDetailsCompact({
                       ?.filter((mv: any) => {
                         if (tempoIndicationIds.length === 0) return true;
                         return mv.sections?.some((section: any) =>
-                          tempoIndicationIds.includes(
-                            section?.tempoIndication?.id,
-                          ),
+                          matchesTempoFilter(section),
                         );
                       })
                       .map((movement: any) => (
@@ -285,13 +285,9 @@ export default function MMSourceDetailsCompact({
 
                           <div className="ml-1 space-y-1 py-1">
                             {movement.sections
-                              ?.filter((section: any) => {
-                                if (tempoIndicationIds.length === 0)
-                                  return true;
-                                return tempoIndicationIds.includes(
-                                  section?.tempoIndication?.id,
-                                );
-                              })
+                              ?.filter((section: any) =>
+                                matchesTempoFilter(section),
+                              )
                               .map((section: any) => (
                                 <SectionDetail
                                   key={section.id}
