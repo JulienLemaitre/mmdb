@@ -25,10 +25,8 @@ import { SinglePieceVersionFormState } from "@/types/singlePieceVersionFormTypes
 import CheckIcon from "@/ui/svg/CheckIcon";
 import ArrowDownIcon from "@/ui/svg/ArrowDownIcon";
 import ArrowUpIcon from "@/ui/svg/ArrowUpIcon";
-import {
-  NEED_CONFIRMATION_MODAL_ID,
-  SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
-} from "@/utils/constants";
+import { NEED_CONFIRMATION_MODAL_ID } from "@/utils/constants";
+import { useFormStorageKeys } from "@/context/formSessionContext";
 import { localStorageRemoveItem } from "@/utils/localStorage";
 import XMarkIcon from "@/ui/svg/XMarkIcon";
 import PieceVersionDisplay from "@/features/pieceVersion/PieceVersionDisplay";
@@ -56,6 +54,7 @@ function CollectionPieceVersionsEditForm({
 }: CollectionPieceVersionsEditFormProps) {
   const { state, dispatch } = useCollectionPieceVersionsForm();
   const { state: feedFormState } = useFeedForm();
+  const storageKeys = useFormStorageKeys();
   const tempoIndicationList = [
     ...(state.tempoIndications || []),
     ...(feedFormState.tempoIndications || []),
@@ -122,7 +121,7 @@ function CollectionPieceVersionsEditForm({
     updateCollectionFormInfo(dispatch, {
       isSinglePieceVersionFormOpen: false,
     });
-    localStorageRemoveItem(SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
+    localStorageRemoveItem(storageKeys.singlePieceVersionForm);
   };
 
   // When an existing collection has been selected, and a piece is selected in order to select or create its pieceVersion
@@ -318,7 +317,11 @@ function CollectionPieceVersionsEditForm({
     <>
       {isSinglePieceVersionFormOpen ? (
         <>
-          <SinglePieceVersionFormProvider initialState={updateInitState}>
+          <SinglePieceVersionFormProvider
+            key={storageKeys.singlePieceVersionForm}
+            storageKey={storageKeys.singlePieceVersionForm}
+            initialState={updateInitState}
+          >
             <SinglePieceVersionFormContainer
               onFormClose={onSinglePieceVersionFormClose}
               onSubmit={onSinglePieceSubmit}

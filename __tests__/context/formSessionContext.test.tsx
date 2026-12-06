@@ -3,8 +3,17 @@ import { render, screen, fireEvent, renderHook } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import {
   FormSessionProvider,
+  getFormStorageKeys,
   useFormSession,
+  useFormStorageKeys,
 } from "@/context/formSessionContext";
+import {
+  COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+  FEED_FORM_LOCAL_STORAGE_KEY,
+  GET_REVIEW_STORAGE_KEYS,
+  GET_SELF_EDIT_STORAGE_KEYS,
+  SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+} from "@/utils/constants";
 import { FormSession, ReviewSessionMeta } from "@/types/zodTypes";
 import { localStorageGetItem, localStorageSetItem } from "@/utils/localStorage";
 
@@ -280,5 +289,65 @@ describe("FormSessionContext", () => {
         "Local draft reset: session does not match current user.",
       ),
     ).toBeInTheDocument();
+  });
+
+  describe("getFormStorageKeys & useFormStorageKeys", () => {
+    it("returns global keys in data-entering mode", () => {
+      expect(getFormStorageKeys({ mode: "data-entering" })).toEqual({
+        feedForm: FEED_FORM_LOCAL_STORAGE_KEY,
+        singlePieceVersionForm: SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+        collectionPieceVersionForm:
+          COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+      });
+
+      const { result } = renderHook(() => useFormStorageKeys());
+      expect(result.current).toEqual({
+        feedForm: FEED_FORM_LOCAL_STORAGE_KEY,
+        singlePieceVersionForm: SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+        collectionPieceVersionForm:
+          COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+      });
+    });
+
+    it("returns review-scoped keys in review mode", () => {
+      const session: FormSession = {
+        mode: "review",
+        review: {
+          reviewId: "rev-42",
+          reviewerId: "user-1",
+          mMSourceId: "src-1",
+          overallComment: null,
+        },
+        globallyReviewed: {
+          personIds: [],
+          organizationIds: [],
+          collectionIds: [],
+          pieceIds: [],
+          pieceVersionIds: [],
+        },
+      };
+
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <FormSessionProvider session={session}>{children}</FormSessionProvider>
+      );
+      const { result } = renderHook(() => useFormStorageKeys(), { wrapper });
+      expect(result.current).toEqual(GET_REVIEW_STORAGE_KEYS("rev-42"));
+    });
+
+    it("returns self-edit-scoped keys in self-source-edit mode", () => {
+      const session: FormSession = {
+        mode: "self-source-edit",
+        selfEdit: {
+          mMSourceId: "src-99",
+          authorId: "user-1",
+        },
+      };
+
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <FormSessionProvider session={session}>{children}</FormSessionProvider>
+      );
+      const { result } = renderHook(() => useFormStorageKeys(), { wrapper });
+      expect(result.current).toEqual(GET_SELF_EDIT_STORAGE_KEYS("src-99"));
+    });
   });
 });

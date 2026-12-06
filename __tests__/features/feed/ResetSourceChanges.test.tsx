@@ -228,18 +228,20 @@ describe("ResetSourceChanges", () => {
       );
     });
 
-    // Local storage feedForm draft should be reset to initial state
+    // Local storage feedForm and self-edit sub-form drafts should be reset
     expect(localStorageGetItem(storageKeys.feedForm)).toEqual(mockInitialState);
     expect(localStorageGetItem(storageKeys.singlePieceVersionForm)).toBeNull();
     expect(
       localStorageGetItem(storageKeys.collectionPieceVersionForm),
     ).toBeNull();
+
+    // Unrelated data-entering global sub-form drafts must remain untouched
     expect(
       localStorageGetItem(SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY),
-    ).toBeNull();
+    ).toEqual({ sub: "single" });
     expect(
       localStorageGetItem(COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY),
-    ).toBeNull();
+    ).toEqual({ sub: "collection" });
 
     // Session remains preserved in local storage
     expect(localStorageGetItem(storageKeys.session)).toEqual(

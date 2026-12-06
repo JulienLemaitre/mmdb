@@ -100,9 +100,69 @@ Do not add intermediate writes back into `FeedFormState`, and do not add compens
 must be a no-op on the global state. Sub-form reducers apply dependency invalidation (changing composer
 invalidates piece and pieceVersion; changing piece invalidates pieceVersion).
 
-`localStorage` is versioned: `utils/localStorage.ts` wraps every value in
-`{ version: LOCAL_STORAGE_SCHEMA_VERSION, payload }` and silently drops incompatible data on read. **Bump
-`LOCAL_STORAGE_SCHEMA_VERSION` whenever a persisted form state's shape changes.**
+### Local storage persistence
+
+Form drafts and active session metadata are persisted client-side in `localStorage` so users can resume
+unfinished work across reloads or pauses. All app-owned persistence follows strict rules (versioning spec:
+`specs/20260512_versioned_localStorage_persistence.md`):
+
+#### 1. Centralized, versioned helpers only
+- Always read/write/delete via `utils/localStorage.ts` (`localStorageGetItem`, `localStorageSetItem`,
+  `localStorageRemoveItem`, `localStorageRemoveItems`, `purgeReviewLocalDrafts`, `purgeSelfEditLocalDrafts`).
+  Never call `window.localStorage` directly in app code, never `JSON.stringify`/`JSON.parse` manually, and
+  never call `localStorage.clear()` outside tests.
+- Every value is wrapped in `{ version: LOCAL_STORAGE_SCHEMA_VERSION, payload }`. There are **no schema
+  migrations**: corrupted JSON, non-envelope data, or version mismatches are removed on read, return `null`,
+  and dispatch `STORAGE_INVALIDATED_EVENT` (which `ToastNotificationProvider` surfaces as a warning toast).
+- **Bump `LOCAL_STORAGE_SCHEMA_VERSION` in `utils/localStorage.ts` whenever any persisted form state or
+  session metadata shape changes incompatibly.**
+- All helpers guard against SSR via `isLocalStorageAvailable()`; never touch `localStorage` on the server.
+
+#### 2. Strict key isolation per form session
+The multi-step form runs in three mutually isolated modes via `FormSessionProvider`
+(`context/formSessionContext.tsx`). Key constants and builders live in `utils/constants.ts`:
+
+| Mode | Route | `session` | `feedForm` | `singlePieceVersionForm` | `collectionPieceVersionForm` |
+|---|---|---|---|---|---|
+| `data-entering` | `/feed` | — | `feedForm` | `singlePieceVersionForm` | `collectionPieceVersionForm` |
+| `review` | `/review/[reviewId]` | `review:<id>:session` | `review:<id>:feedForm` | `review:<id>:singlePieceVersionForm` | `review:<id>:collectionPieceVersionForm` |
+| `self-source-edit` | `/dashboard/edit/[sourceId]` | `selfEdit:<id>:session` | `selfEdit:<id>:feedForm` | `selfEdit:<id>:singlePieceVersionForm` | `selfEdit:<id>:collectionPieceVersionForm` |
+
+- **Always resolve keys through `useFormStorageKeys()` / `getFormStorageKeys(session)`**
+  (`context/formSessionContext.tsx`) in shared form components, sub-form providers, and discard/submit
+  handlers. Never hardcode global keys (`FEED_FORM_LOCAL_STORAGE_KEY`,
+  `SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY`, `COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY`) in
+  components shared across modes.
+- Every mounted `FeedFormProvider`, `SinglePieceVersionFormProvider`, and
+  `CollectionPieceVersionsFormProvider` **must** receive the session-scoped `storageKey` (and `key` on
+  sub-form providers so a mode/session change forces a clean remount).
+- `FormSessionProvider` validates stored `session` metadata against the server session (`reviewId`/`reviewerId`
+  or `mMSourceId`/`authorId`) and purges mismatched drafts (`purgeReviewLocalDrafts` /
+  `purgeSelfEditLocalDrafts`) with a warning toast.
+
+#### 3. Reducer persistence & hydration strategies
+- Reducers are wrapped with `withLocalStorage(reducer, storageKey, initialState, options)`
+  (`context/utils/localStorageReducerWrapper.ts`), which skips writes when state is deeply unchanged
+  (`lodash.isEqual`).
+- Choose `hydrationStrategy` deliberately:
+  - `"merge"` (default) or `"replace"` — when resuming a draft (`FeedFormProvider`, or a sub-form opened
+    with `initialState == null`).
+  - `"none"` — **required** when opening a sub-form in edit mode with an explicit `initialState` computed
+    from `FeedFormState` (`SinglePieceVersionFormProvider`, `CollectionPieceVersionsFormProvider`). It
+    prevents stale data in `storageKey` from merging into `initialState` on the first dispatch, while the
+    provider persists `initialState` to `storageKey` on mount so reloading mid-edit restores the edited
+    entity instead of an empty form.
+
+#### 4. Cleanup & reset boundaries
+- Never let a reset, discard, submit, or abort in one mode delete keys belonging to another mode.
+- **Sub-form commit or discard**: remove only the active session's sub-form key(s) via `useFormStorageKeys()`.
+- **Full form reset / submit / abort**:
+  - `data-entering`: remove only the 3 global keys (`ResetAllForms`, `FeedSummary`).
+  - `review`: call `purgeReviewLocalDrafts(reviewId)` (`FeedSummary`, `AbortReviewButton`).
+  - `self-source-edit`: call `purgeSelfEditLocalDrafts(mMSourceId)` (`FeedSummary`, `SelfEditSessionBanner`,
+    `ResetSourceChanges`, `UserMMSourcesTable`); `ResetSourceChanges` immediately re-writes
+    `selfEdit:<id>:session` so the active edit session stays valid.
+- Prefer removing keys and dispatching `init` over overwriting storage with empty objects.
 
 ### MM Source data display - Explore interface
 

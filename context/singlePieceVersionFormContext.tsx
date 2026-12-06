@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
 } from "react";
 import {
@@ -18,7 +19,10 @@ import {
   SinglePieceVersionFormState,
 } from "@/types/singlePieceVersionFormTypes";
 import { createSinglePieceVersionFormReducer } from "@/context/singlePieceVersionFormReducer";
-import { localStorageGetItem } from "@/utils/localStorage";
+import {
+  localStorageGetItem,
+  localStorageSetItem,
+} from "@/utils/localStorage";
 import {
   SINGLE_PIECE_VERSION_FORM_INITIAL_STATE,
   SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
@@ -41,10 +45,12 @@ export function SinglePieceVersionFormProvider({
   initialState,
 }: Readonly<SinglePieceVersionFormProviderProps>) {
   prodLog.info(`[SinglePieceVersionFormProvider] initialState :`, initialState);
+  const initialStateRef = useRef(initialState);
   const [reducer] = useState(() =>
     createSinglePieceVersionFormReducer(
       storageKey,
       initialState || SINGLE_PIECE_VERSION_FORM_INITIAL_STATE,
+      initialState ? { hydrationStrategy: "none" } : undefined,
     ),
   );
   const [state, dispatch] = useReducer(
@@ -53,10 +59,11 @@ export function SinglePieceVersionFormProvider({
   );
 
   useEffect(() => {
-    if (initialState) {
+    if (initialStateRef.current) {
       prodLog.info(
-        `[useEffect] initialState is not null => don't use localStorage value`,
+        `[SinglePieceVersionFormProvider] initialState is not null => persist to localStorage key: ${storageKey}`,
       );
+      localStorageSetItem(storageKey, initialStateRef.current);
       return;
     }
     const localStorageValue: any = localStorageGetItem(storageKey);
@@ -67,7 +74,7 @@ export function SinglePieceVersionFormProvider({
       );
       initSinglePieceVersionForm(dispatch, localStorageValue);
     }
-  }, [initialState, storageKey]);
+  }, [storageKey]);
 
   const value = useMemo(() => ({ state, dispatch }), [state]);
 

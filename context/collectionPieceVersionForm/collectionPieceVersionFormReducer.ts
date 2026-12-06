@@ -6,7 +6,10 @@ import {
   COLLECTION_PIECE_VERSION_FORM_INITIAL_STATE,
   COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
 } from "@/utils/constants";
-import { withLocalStorage } from "@/context/utils/localStorageReducerWrapper";
+import {
+  withLocalStorage,
+  WithLocalStorageOptions,
+} from "@/context/utils/localStorageReducerWrapper";
 import { prodLog } from "@/utils/debugLogger";
 import { assertNever } from "@/types/typescriptUtils";
 import { upsertManyEntities } from "@/utils/upsertManyEntities";
@@ -139,7 +142,7 @@ function collectionPieceVersionsFormReducerCore(
 export function createCollectionPieceVersionsFormReducer(
   storageKey: string = COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
   initialState: CollectionPieceVersionsFormState = COLLECTION_PIECE_VERSION_FORM_INITIAL_STATE,
-  options?: { hydrationStrategy?: "merge" | "replace" },
+  options?: WithLocalStorageOptions,
 ) {
   return withLocalStorage(
     collectionPieceVersionsFormReducerCore,
