@@ -5,7 +5,10 @@ import {
   FEED_FORM_INITIAL_STATE,
   FEED_FORM_LOCAL_STORAGE_KEY,
 } from "@/utils/constants";
-import { withLocalStorage } from "@/context/utils/localStorageReducerWrapper";
+import {
+  withLocalStorage,
+  WithLocalStorageOptions,
+} from "@/context/utils/localStorageReducerWrapper";
 import { cleanFeedFormState } from "@/context/utils/cleanFeedFormState";
 import { debug } from "@/utils/debugLogger";
 
@@ -644,7 +647,7 @@ function feedFormReducerCore(state: FeedFormState, action: PieceFormAction) {
 export function createFeedFormReducer(
   storageKey: string = FEED_FORM_LOCAL_STORAGE_KEY,
   initialState: FeedFormState = FEED_FORM_INITIAL_STATE,
-  options?: { hydrationStrategy?: "merge" | "replace" },
+  options?: WithLocalStorageOptions,
 ) {
   return withLocalStorage(
     feedFormReducerCore,

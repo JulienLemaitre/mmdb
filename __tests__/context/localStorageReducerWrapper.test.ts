@@ -105,6 +105,37 @@ describe("localStorageReducerWrapper withLocalStorage", () => {
     expect(state.user).toEqual({ name: "Bob" }); // age is not present from initialState because it was replaced
   });
 
+  it("should skip localStorage hydration when 'none' hydration strategy is used", () => {
+    const storageKey = "test_none_key";
+    const initialState: TestState = {
+      count: 0,
+      items: ["fresh_item"],
+      user: { name: "Alice", age: 30 },
+    };
+
+    // Pre-populate localStorage with stale unrelated state
+    localStorageSetItem(storageKey, {
+      count: 99,
+      items: ["stale_item"],
+      user: { name: "StaleUser" },
+    });
+
+    const wrappedReducer = withLocalStorage(
+      testReducerCore,
+      storageKey,
+      initialState,
+      { hydrationStrategy: "none" },
+    );
+
+    const state = wrappedReducer(initialState, { type: "increment" });
+    expect(state).toEqual({
+      count: 1,
+      items: ["fresh_item"],
+      user: { name: "Alice", age: 30 },
+    });
+    expect(localStorageGetItem<TestState>(storageKey)).toEqual(state);
+  });
+
   it("should isolate state and closures between two factory instances with distinct keys", () => {
     const key1 = "reducer_instance_1";
     const key2 = "reducer_instance_2";

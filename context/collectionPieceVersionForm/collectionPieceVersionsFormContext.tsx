@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
 } from "react";
 import {
@@ -22,7 +23,10 @@ import {
   COLLECTION_PIECE_VERSION_FORM_INITIAL_STATE,
   COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
 } from "@/utils/constants";
-import { localStorageGetItem } from "@/utils/localStorage";
+import {
+  localStorageGetItem,
+  localStorageSetItem,
+} from "@/utils/localStorage";
 import {
   CollectionState,
   MMSourceOnPieceVersionsState,
@@ -45,10 +49,12 @@ export function CollectionPieceVersionsFormProvider({
   storageKey = COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
   initialState,
 }: Readonly<CollectionPieceVersionsFormProviderProps>) {
+  const initialStateRef = useRef(initialState);
   const [reducer] = useState(() =>
     createCollectionPieceVersionsFormReducer(
       storageKey,
       initialState || COLLECTION_PIECE_VERSION_FORM_INITIAL_STATE,
+      initialState ? { hydrationStrategy: "none" } : undefined,
     ),
   );
   const [state, dispatch] = useReducer(
@@ -57,6 +63,10 @@ export function CollectionPieceVersionsFormProvider({
   );
 
   useEffect(() => {
+    if (initialStateRef.current) {
+      localStorageSetItem(storageKey, initialStateRef.current);
+      return;
+    }
     const localStorageValue: any = localStorageGetItem(storageKey);
     if (localStorageValue) {
       console.log(

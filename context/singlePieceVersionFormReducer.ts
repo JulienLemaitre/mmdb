@@ -10,7 +10,10 @@ import {
   SINGLE_PIECE_VERSION_FORM_INITIAL_STATE,
   SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
 } from "@/utils/constants";
-import { withLocalStorage } from "@/context/utils/localStorageReducerWrapper";
+import {
+  withLocalStorage,
+  WithLocalStorageOptions,
+} from "@/context/utils/localStorageReducerWrapper";
 import upsertEntityInState from "@/utils/upsertEntityInState";
 
 /**
@@ -221,7 +224,7 @@ export function singlePieceVersionFormReducerCore(
 export function createSinglePieceVersionFormReducer(
   storageKey: string = SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
   initialState: SinglePieceVersionFormState = SINGLE_PIECE_VERSION_FORM_INITIAL_STATE,
-  options?: { hydrationStrategy?: "merge" | "replace" },
+  options?: WithLocalStorageOptions,
 ) {
   return withLocalStorage(
     singlePieceVersionFormReducerCore,

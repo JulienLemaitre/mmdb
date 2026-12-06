@@ -2,7 +2,7 @@ import { localStorageSetItem, localStorageGetItem } from "@/utils/localStorage";
 import { isEqual, merge } from "lodash";
 
 export type WithLocalStorageOptions = {
-  hydrationStrategy?: "merge" | "replace";
+  hydrationStrategy?: "merge" | "replace" | "none";
 };
 
 export function withLocalStorage<T, U>(
@@ -17,25 +17,27 @@ export function withLocalStorage<T, U>(
   return (state: T, action: U): T => {
     let currentState = state;
 
-    // On first call, hydrate from localStorage if available
+    // On first call, hydrate from localStorage if available (unless disabled)
     if (!isInitialized) {
-      const savedState = localStorageGetItem<T>(storageKey);
+      if (options?.hydrationStrategy !== "none") {
+        const savedState = localStorageGetItem<T>(storageKey);
 
-      if (savedState) {
-        try {
-          if (options?.hydrationStrategy === "replace") {
-            currentState = savedState;
-          } else {
-            // Create a new merged state without mutating the input
-            currentState = merge({}, initialState, savedState) as T;
+        if (savedState) {
+          try {
+            if (options?.hydrationStrategy === "replace") {
+              currentState = savedState;
+            } else {
+              // Create a new merged state without mutating the input
+              currentState = merge({}, initialState, savedState) as T;
+            }
+          } catch (error) {
+            console.warn(
+              `Failed to hydrate localStorage state for key "${storageKey}":`,
+              error,
+            );
+            // Fallback to the current state if hydration fails
+            currentState = state;
           }
-        } catch (error) {
-          console.warn(
-            `Failed to hydrate localStorage state for key "${storageKey}":`,
-            error,
-          );
-          // Fallback to the current state if hydration fails
-          currentState = state;
         }
       }
 
