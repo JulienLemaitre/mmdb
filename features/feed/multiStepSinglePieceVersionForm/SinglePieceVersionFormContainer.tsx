@@ -21,7 +21,7 @@ import getPieceVersionStateFromInput from "@/utils/getPieceVersionStateFromInput
 import getPersonStateFromPersonInput from "@/utils/getPersonStateFromPersonInput";
 import SinglePieceVersionFormSummary from "@/features/feed/multiStepSinglePieceVersionForm/SinglePieceVersionFormSummary";
 import { CollectionPieceVersionsFormState } from "@/types/collectionPieceVersionFormTypes";
-import { SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY } from "@/utils/constants";
+import { useFormStorageKeys } from "@/context/formSessionContext";
 import { debug, prodLog } from "@/utils/debugLogger";
 import { localStorageRemoveItem } from "@/utils/localStorage";
 import { commitSinglePieceVersionFormToFeedForm } from "@/utils/commitSinglePieceVersionFormToFeedForm";
@@ -56,6 +56,7 @@ const SinglePieceVersionFormContainer = ({
   collectionFormState,
 }: SinglePieceVersionFormProps) => {
   const { dispatch: feedFormDispatch, state: feedFormState } = useFeedForm();
+  const storageKeys = useFormStorageKeys();
   const {
     dispatch,
     state: singlePieceVersionFormState,
@@ -369,9 +370,9 @@ const SinglePieceVersionFormContainer = ({
 
     // Reset localStorage
     debug.info(
-      `[localStorage REMOVE] ${SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY}`,
+      `[localStorage REMOVE] ${storageKeys.singlePieceVersionForm}`,
     );
-    localStorageRemoveItem(SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
+    localStorageRemoveItem(storageKeys.singlePieceVersionForm);
 
     onFormClose();
   };

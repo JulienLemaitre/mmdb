@@ -28,8 +28,38 @@ import {
   ToastNotificationContext,
 } from "@/context/toastNotification/toastNotificationContext";
 import { toastNotificationAction } from "@/context/toastNotification/toastNotificationAction";
+import {
+  COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+  FEED_FORM_LOCAL_STORAGE_KEY,
+  GET_REVIEW_STORAGE_KEYS,
+  GET_SELF_EDIT_STORAGE_KEYS,
+  SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+} from "@/utils/constants";
 import { debug } from "@/utils/debugLogger";
 import { getNewUuid } from "@/utils/getNewUuid";
+
+export type FormStorageKeys = {
+  feedForm: string;
+  singlePieceVersionForm: string;
+  collectionPieceVersionForm: string;
+  session?: string;
+};
+
+export function getFormStorageKeys(
+  session: FormSessionContextValue | FormSession,
+): FormStorageKeys {
+  if (session.mode === "review") {
+    return GET_REVIEW_STORAGE_KEYS(session.review.reviewId);
+  }
+  if (session.mode === "self-source-edit") {
+    return GET_SELF_EDIT_STORAGE_KEYS(session.selfEdit.mMSourceId);
+  }
+  return {
+    feedForm: FEED_FORM_LOCAL_STORAGE_KEY,
+    singlePieceVersionForm: SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+    collectionPieceVersionForm: COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
+  };
+}
 
 export type FormSessionContextValue =
   | {
@@ -232,4 +262,9 @@ export function FormSessionProvider({
 
 export function useFormSession(): FormSessionContextValue {
   return useContext(FormSessionContext);
+}
+
+export function useFormStorageKeys(): FormStorageKeys {
+  const session = useFormSession();
+  return useMemo(() => getFormStorageKeys(session), [session]);
 }

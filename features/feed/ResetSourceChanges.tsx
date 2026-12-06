@@ -3,14 +3,11 @@
 import React, { useCallback, useMemo, useState, Suspense } from "react";
 import dynamic from "next/dynamic";
 import {
-  COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
   CONFIRM_RESET_SOURCE_CHANGES_MODAL_ID,
   FEED_FORM_INITIAL_STATE,
   GET_SELF_EDIT_STORAGE_KEYS,
-  SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
 } from "@/utils/constants";
 import {
-  localStorageRemoveItem,
   localStorageSetItem,
   purgeSelfEditLocalDrafts,
 } from "@/utils/localStorage";
@@ -67,8 +64,6 @@ export default function ResetSourceChanges({
     if (resolvedSourceId) {
       purgeSelfEditLocalDrafts(resolvedSourceId);
     }
-    localStorageRemoveItem(SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
-    localStorageRemoveItem(COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
     setIsConfirmationModalOpened(false);
     initFeedForm(dispatch, targetInitialState);
     if (resolvedSourceId && session.mode === "self-source-edit") {

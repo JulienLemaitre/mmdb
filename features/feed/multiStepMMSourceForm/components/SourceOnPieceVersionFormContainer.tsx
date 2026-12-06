@@ -15,11 +15,8 @@ import EditIcon from "@/ui/svg/EditIcon";
 import dynamic from "next/dynamic";
 import { CollectionPieceVersionsFormState } from "@/types/collectionPieceVersionFormTypes";
 import { SinglePieceVersionFormState } from "@/types/singlePieceVersionFormTypes";
-import {
-  COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
-  NEED_CONFIRMATION_MODAL_ID,
-  SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY,
-} from "@/utils/constants";
+import { NEED_CONFIRMATION_MODAL_ID } from "@/utils/constants";
+import { useFormStorageKeys } from "@/context/formSessionContext";
 import ArrowUpIcon from "@/ui/svg/ArrowUpIcon";
 import ArrowDownIcon from "@/ui/svg/ArrowDownIcon";
 import PieceVersionDisplay from "@/features/pieceVersion/PieceVersionDisplay";
@@ -47,6 +44,7 @@ const SourceOnPieceVersionFormContainer = ({
   title,
 }: SourceOnPieceVersionSelectFormProps) => {
   const { state: feedFormState, dispatch: feedFormDispatch } = useFeedForm();
+  const storageKeys = useFormStorageKeys();
   const tempoIndicationList = feedFormState.tempoIndications || [];
   const [
     singlePieceVersionUpdateInitState,
@@ -87,8 +85,8 @@ const SourceOnPieceVersionFormContainer = ({
     // reset sourceOnPieceVersionForm and singlePieceVersionUpdateInitState
     setSinglePieceVersionUpdateInitState(null);
     setCollectionPieceVersionUpdateInitState(null);
-    localStorageRemoveItem(SINGLE_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
-    localStorageRemoveItem(COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
+    localStorageRemoveItem(storageKeys.singlePieceVersionForm);
+    localStorageRemoveItem(storageKeys.collectionPieceVersionForm);
 
     // Close sourceOnPieceVersions form
     updateFeedForm(feedFormDispatch, "formInfo", {
@@ -308,6 +306,8 @@ const SourceOnPieceVersionFormContainer = ({
           <h1 className="mb-4 text-4xl font-bold">{title}</h1>
           {formType === "single" && (
             <SinglePieceVersionFormProvider
+              key={storageKeys.singlePieceVersionForm}
+              storageKey={storageKeys.singlePieceVersionForm}
               initialState={singlePieceVersionUpdateInitState}
             >
               <SinglePieceVersionFormContainer onFormClose={onFormClose} />
@@ -315,6 +315,8 @@ const SourceOnPieceVersionFormContainer = ({
           )}
           {formType === "collection" && (
             <CollectionPieceVersionsFormProvider
+              key={storageKeys.collectionPieceVersionForm}
+              storageKey={storageKeys.collectionPieceVersionForm}
               initialState={collectionPieceVersionUpdateInitState}
             >
               <CollectionPieceVersionsFormContainer onFormClose={onFormClose} />

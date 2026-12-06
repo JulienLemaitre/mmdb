@@ -26,7 +26,7 @@ import CollectionPieceVersionsSteps from "@/features/feed/multiStepCollectionPie
 import getPersonStateFromPersonInput from "@/utils/getPersonStateFromPersonInput";
 import React, { useCallback, useEffect } from "react";
 import CollectionPieceVersionFormSummary from "./CollectionPieceVersionFormSummary";
-import { COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY } from "@/utils/constants";
+import { useFormStorageKeys } from "@/context/formSessionContext";
 import { localStorageRemoveItem } from "@/utils/localStorage";
 import { URL_API_GETALL_COLLECTION_PIECES } from "@/utils/routes";
 import { MakeOptional } from "@/types/typescriptUtils";
@@ -40,6 +40,7 @@ function CollectionPieceVersionsFormContainer({
   onFormClose,
 }: CollectionPieceVersionFormProps) {
   const { dispatch: feedFormDispatch, state: feedFormState } = useFeedForm();
+  const storageKeys = useFormStorageKeys();
   const {
     dispatch,
     state: collectionPieceVersionFormState,
@@ -293,9 +294,9 @@ function CollectionPieceVersionsFormContainer({
 
     // Reset localStorage
     console.log(
-      `[localStorage REMOVE] ${COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY}`,
+      `[localStorage REMOVE] ${storageKeys.collectionPieceVersionForm}`,
     );
-    localStorageRemoveItem(COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
+    localStorageRemoveItem(storageKeys.collectionPieceVersionForm);
 
     onFormClose();
   };
@@ -316,9 +317,9 @@ function CollectionPieceVersionsFormContainer({
 
     // Reset localStorage
     console.log(
-      `[localStorage REMOVE] ${COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY}`,
+      `[localStorage REMOVE] ${storageKeys.collectionPieceVersionForm}`,
     );
-    localStorageRemoveItem(COLLECTION_PIECE_VERSION_FORM_LOCAL_STORAGE_KEY);
+    localStorageRemoveItem(storageKeys.collectionPieceVersionForm);
 
     onFormClose();
   };
