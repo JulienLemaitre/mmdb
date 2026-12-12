@@ -335,6 +335,33 @@ export type TempoCategoryOption = {
   tempoIndicationIds: string[];
 };
 
+export type ExploreNoteType =
+  | "any"
+  | "structural"
+  | "repeated"
+  | "ornamental"
+  | "staccato"
+  | "belCanto";
+
+export type ExploreMetreFilter = {
+  numerator: number;
+  denominator: number;
+  isCommonTime?: boolean;
+  isCutTime?: boolean;
+};
+
+export type ExploreContributorFilter = {
+  id: string;
+  type: "person" | "organization";
+  label?: string;
+};
+
+export type ExploreSpeedFilter = {
+  noteType: ExploreNoteType;
+  minNps?: number | null;
+  maxNps?: number | null;
+};
+
 export type SearchFormInput = {
   startYear?: number | null;
   endYear?: number | null;
@@ -342,6 +369,13 @@ export type SearchFormInput = {
   tempoIndicationIds?: string[];
   tempoCategoryIds?: string[];
   composer?: OptionInput | null;
+  pieceId?: string | null;
+  collectionId?: string | null;
+  pieceCategory?: PIECE_CATEGORY | null;
+  contributors?: ExploreContributorFilter[];
+  contributionRoles?: CONTRIBUTION_ROLE[];
+  metres?: ExploreMetreFilter[];
+  speedFilter?: ExploreSpeedFilter | null;
 };
 
 export type SearchFormState = {

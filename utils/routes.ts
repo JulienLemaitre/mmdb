@@ -11,6 +11,7 @@ export const URL_API_GETALL_TEMPO_INDICATIONS = "/api/getAll/tempoIndications";
 export const URL_API_GETALL_TEMPO_CATEGORIES = "/api/getAll/tempoCategories";
 export const URL_API_GETALL_PERSONS_AND_ORGANIZATIONS =
   "/api/getAll/personsAndOrganizations";
+export const URL_API_EXPLORE_FILTER_OPTIONS = "/api/explore/filterOptions";
 export const URL_API_GETMANY_PIECEVERSIONS = "/api/pieceVersion/getMany";
 export const URL_API_FEEDFORM_SUBMIT = "/api/feedForm";
 export const URL_API_REVIEW_START = "/api/review/start";

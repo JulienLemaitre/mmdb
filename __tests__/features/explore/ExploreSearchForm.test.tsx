@@ -5,10 +5,16 @@ import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import ExploreSearchForm from "@/features/explore/ExploreSearchForm";
 import {
-  PersonState,
   TempoCategoryOption,
   TempoIndicationState,
 } from "@/types/formTypes";
+import {
+  ExploreComposerOption,
+  ExploreContributorOption,
+  ExploreMetreOption,
+  ExplorePieceCategoryOption,
+} from "@/app/api/explore/filterOptions/route";
+import { CONTRIBUTION_ROLE, PIECE_CATEGORY } from "@/prisma/client/enums";
 
 const mockNotify = jest.fn();
 
@@ -23,14 +29,62 @@ jest.mock("@/context/toastNotification", () => ({
   }),
 }));
 
-const mockComposers: PersonState[] = [
+const mockComposers: ExploreComposerOption[] = [
   {
     id: "composer-1",
     firstName: "Ludwig van",
     lastName: "Beethoven",
     birthYear: 1770,
     deathYear: 1827,
+    pieceCount: 49,
   },
+];
+
+const mockContributors: ExploreContributorOption[] = [
+  {
+    id: "person-czerny",
+    type: "person",
+    label: "Carl Czerny",
+    firstName: "Carl",
+    lastName: "Czerny",
+    roles: [CONTRIBUTION_ROLE.MM_PROVIDER],
+    sourceCount: 12,
+  },
+];
+
+const mockMetres: ExploreMetreOption[] = [
+  {
+    key: "2/2",
+    label: "2/2",
+    numerator: 2,
+    denominator: 2,
+    isCommonTime: false,
+    isCutTime: false,
+    sectionCount: 10,
+  },
+  {
+    key: "3/4",
+    label: "3/4",
+    numerator: 3,
+    denominator: 4,
+    isCommonTime: false,
+    isCutTime: false,
+    sectionCount: 42,
+  },
+  {
+    key: "6/8",
+    label: "6/8",
+    numerator: 6,
+    denominator: 8,
+    isCommonTime: false,
+    isCutTime: false,
+    sectionCount: 19,
+  },
+];
+
+const mockPieceCategories: ExplorePieceCategoryOption[] = [
+  { category: PIECE_CATEGORY.KEYBOARD, count: 100 },
+  { category: PIECE_CATEGORY.ORCHESTRAL, count: 20 },
 ];
 
 const mockCategories: TempoCategoryOption[] = [
@@ -57,23 +111,27 @@ const mockIndications: TempoIndicationState[] = [
   { id: "ti-4", text: "Allegro vivace" },
 ];
 
+const baseProps = {
+  composers: mockComposers,
+  contributors: mockContributors,
+  metres: mockMetres,
+  pieceCategories: mockPieceCategories,
+  tempoIndications: mockIndications,
+  tempoCategories: mockCategories,
+  isSearching: false,
+  resultCount: null as number | null,
+};
+
 describe("ExploreSearchForm", () => {
   beforeEach(() => {
     mockNotify.mockReset();
   });
 
-  it("submits search criteria, collapses to a single-line summary bar, and preserves form values on Edit search", async () => {
+  it("submits search criteria, collapses to removable filter chips bar, and preserves values on Edit search", async () => {
     const onSearch = jest.fn().mockResolvedValue(true);
 
     const { rerender } = render(
-      <ExploreSearchForm
-        composers={mockComposers}
-        tempoIndications={mockIndications}
-        tempoCategories={mockCategories}
-        isSearching={false}
-        resultCount={null}
-        onSearch={onSearch}
-      />,
+      <ExploreSearchForm {...baseProps} onSearch={onSearch} />,
     );
 
     const startInput = screen.getByLabelText("Start year") as HTMLInputElement;
@@ -93,37 +151,26 @@ describe("ExploreSearchForm", () => {
       expect(onSearch).toHaveBeenCalledTimes(1);
     });
 
-    expect(onSearch).toHaveBeenCalledWith({
-      input: {
-        startYear: 1800,
-        endYear: 1850,
-        includeUndated: false,
-        composer: null,
-        tempoCategoryIds: ["cat-slow"],
-      },
-      effectiveTempoIndicationIds: ["ti-1", "ti-2"],
-      summaryLabel:
-        "1800–1850 · dated only · Any composer · Categories: Very Slow (2 indications)",
-    });
-
-    // Simulate parent updating resultCount after search
-    rerender(
-      <ExploreSearchForm
-        composers={mockComposers}
-        tempoIndications={mockIndications}
-        tempoCategories={mockCategories}
-        isSearching={false}
-        resultCount={5}
-        onSearch={onSearch}
-      />,
+    expect(onSearch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          startYear: 1800,
+          endYear: 1850,
+          includeUndated: false,
+          composer: null,
+          tempoCategoryIds: ["cat-slow"],
+        }),
+        effectiveTempoIndicationIds: ["ti-1", "ti-2"],
+      }),
     );
 
-    // Collapsed bar should show summary, result count badge, and Edit search button
-    expect(
-      screen.getByText(
-        "1800–1850 · dated only · Any composer · Categories: Very Slow (2 indications)",
-      ),
-    ).toBeInTheDocument();
+    rerender(
+      <ExploreSearchForm {...baseProps} resultCount={5} onSearch={onSearch} />,
+    );
+
+    // Collapsed bar shows removable chips, source count badge, and Edit search button
+    expect(screen.getByText("1 tempo category")).toBeInTheDocument();
+    expect(screen.getByText("Years: 1800–1850")).toBeInTheDocument();
     expect(screen.getByText("5 sources")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Edit search/i }),
@@ -155,21 +202,59 @@ describe("ExploreSearchForm", () => {
     expect(
       screen.getByRole("button", { name: /Edit search/i }),
     ).toBeInTheDocument();
+
+    // Clicking the chip's remove (×) button re-runs search without expanding the bar
+    fireEvent.click(
+      screen.getByRole("button", { name: /Remove Years: 1800–1850/i }),
+    );
+    await waitFor(() => {
+      expect(onSearch).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByLabelText("Start year")).not.toBeInTheDocument();
+
+    // Clicking anywhere else on the collapsed bar expands the form
+    fireEvent.click(screen.getByText("5 sources"));
+    expect(screen.getByLabelText("Start year")).toBeInTheDocument();
+  });
+
+  it("renders Time signature & speed tab, Quick focus bar, and Repertoire category inside left panel", async () => {
+    const onSearch = jest.fn().mockResolvedValue(true);
+
+    render(<ExploreSearchForm {...baseProps} onSearch={onSearch} />);
+
+    // Repertoire category is immediately visible in Repertoire & Source Scope (without switching tabs)
+    expect(screen.getByRole("button", { name: /Keyboard/i })).toBeInTheDocument();
+
+    // Quick focus button switches to "Time signature & speed" tab and sets >= 12 n/s
+    fireEvent.click(
+      screen.getByRole("button", { name: /Fast passages \(≥ 12 n\/s\)/i }),
+    );
+    expect(
+      screen.getByRole("tab", { name: /Time signature & speed/i }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    // Select 6/8 metre and Keyboard repertoire category
+    fireEvent.click(screen.getByRole("button", { name: /6\/8/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Keyboard/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(onSearch).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSearch.mock.calls[0][0].input).toMatchObject({
+      pieceCategory: PIECE_CATEGORY.KEYBOARD,
+      metres: [
+        { numerator: 6, denominator: 8, isCommonTime: false, isCutTime: false },
+      ],
+      speedFilter: { noteType: "structural", minNps: 12, maxNps: null },
+    });
   });
 
   it("stays expanded when onSearch returns false", async () => {
     const onSearch = jest.fn().mockResolvedValue(false);
 
-    render(
-      <ExploreSearchForm
-        composers={mockComposers}
-        tempoIndications={mockIndications}
-        tempoCategories={mockCategories}
-        isSearching={false}
-        resultCount={null}
-        onSearch={onSearch}
-      />,
-    );
+    render(<ExploreSearchForm {...baseProps} onSearch={onSearch} />);
 
     fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
 
@@ -186,11 +271,7 @@ describe("ExploreSearchForm", () => {
   it("switches from category inspector to Exact Indications tab with covered indications", () => {
     render(
       <ExploreSearchForm
-        composers={mockComposers}
-        tempoIndications={mockIndications}
-        tempoCategories={mockCategories}
-        isSearching={false}
-        resultCount={null}
+        {...baseProps}
         onSearch={jest.fn().mockResolvedValue(true)}
       />,
     );
@@ -213,11 +294,7 @@ describe("ExploreSearchForm", () => {
   it("resets all fields when clicking Reset all", () => {
     render(
       <ExploreSearchForm
-        composers={mockComposers}
-        tempoIndications={mockIndications}
-        tempoCategories={mockCategories}
-        isSearching={false}
-        resultCount={null}
+        {...baseProps}
         onSearch={jest.fn().mockResolvedValue(true)}
       />,
     );

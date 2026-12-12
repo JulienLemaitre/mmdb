@@ -100,12 +100,20 @@ type ChartWithNoteTypeFilterProps = {
   chartData: ChartDatum[];
   undatedDisplayMode?: UndatedDisplayMode;
   showUndatedToggle?: boolean;
+  onPointClick?: (datum: ChartDatum) => void;
+  allowProviderColorToggle?: boolean;
+  defaultColorByProvider?: boolean;
+  heightClassName?: string;
 };
 
 export default function ChartWithNoteTypeFilter({
   chartData,
   undatedDisplayMode = "right-band",
   showUndatedToggle = false,
+  onPointClick,
+  allowProviderColorToggle = false,
+  defaultColorByProvider = false,
+  heightClassName = "h-[800px] max-h-screen",
 }: ChartWithNoteTypeFilterProps) {
   const [notesToShow, setNotesToShow] = useState<Record<NoteTypeKey, boolean>>({
     structural: true,
@@ -114,6 +122,9 @@ export default function ChartWithNoteTypeFilter({
     staccato: true,
   });
   const [showUndated, setShowUndated] = useState(true);
+  const [colorByProvider, setColorByProvider] = useState(
+    defaultColorByProvider,
+  );
 
   const undatedSourceCount = useMemo(() => {
     const ids = new Set<string>();
@@ -135,10 +146,14 @@ export default function ChartWithNoteTypeFilter({
 
   return (
     <>
-      <div className="w-full h-[800px] max-h-screen text-slate-900 dark:text-white">
+      <div
+        className={`w-full ${heightClassName} text-slate-900 dark:text-white`}
+      >
         <ResponsiveScatterPlot
           data={filteredData}
           undatedDisplayMode={effectiveUndatedMode}
+          onPointClick={onPointClick}
+          colorByProvider={allowProviderColorToggle ? colorByProvider : false}
         />
       </div>
       <div className="flex flex-wrap justify-center w-full border-2 border-gray-300 dark:border-gray-900 dark:text-gray-300 px-4 py-2 mt-0 mb-4 gap-4 items-center">
@@ -171,6 +186,21 @@ export default function ChartWithNoteTypeFilter({
             </div>
           );
         })}
+        {allowProviderColorToggle && (
+          <div className="form-control pl-3 ml-1 border-l border-gray-300 dark:border-gray-700">
+            <label className="label cursor-pointer p-0 gap-2">
+              <input
+                type="checkbox"
+                checked={colorByProvider}
+                className="toggle toggle-xs toggle-primary"
+                onChange={(e) => setColorByProvider(e.target.checked)}
+              />
+              <span className="label-text text-xs font-medium">
+                Color by Editor / Provider
+              </span>
+            </label>
+          </div>
+        )}
         {showUndatedToggle && undatedSourceCount > 0 && (
           <div className="form-control pl-3 ml-1 border-l border-gray-300 dark:border-gray-700">
             <label className="label cursor-pointer p-0">

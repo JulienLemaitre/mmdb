@@ -7,12 +7,16 @@ type GetChartDataFromMMSourcesProps = {
   mMSources: MMSourceFull[];
   tempoIndicationList: TempoIndication[];
   sectionFilterFn?: (section: any) => boolean;
+  pieceVersionFilterFn?: (pieceVersion: any) => boolean;
+  mmFilterFn?: (section: any, mm: any) => boolean;
 };
 
 export default function getChartDataFromMMSources({
   mMSources = [],
   tempoIndicationList = [],
   sectionFilterFn,
+  pieceVersionFilterFn,
+  mmFilterFn,
 }: GetChartDataFromMMSourcesProps): ChartDatum[] {
   if (!mMSources || !Array.isArray(mMSources)) {
     console.error("[getChartDataFromMMSources] Invalid mMSources input");
@@ -25,6 +29,9 @@ export default function getChartDataFromMMSources({
     const { year } = mMSource;
     const isUndated = typeof year !== "number";
     mMSource.pieceVersions.forEach((pvs) => {
+      if (pieceVersionFilterFn && !pieceVersionFilterFn(pvs.pieceVersion)) {
+        return;
+      }
       const piece = pvs.pieceVersion.piece;
       const composer = piece.composer;
       const composerName = composer.firstName + " " + composer.lastName;
@@ -40,6 +47,7 @@ export default function getChartDataFromMMSources({
           );
 
           section?.metronomeMarks?.forEach((MM) => {
+            if (mmFilterFn && !mmFilterFn(section, MM)) return;
             const notesPerSecond =
               getNotesPerSecondCollectionFromNotesPerBarCollectionAndMM({
                 metronomeMark: MM,
@@ -50,6 +58,17 @@ export default function getChartDataFromMMSources({
                 .replace(/fastest/g, "")
                 .replace(/NotesPerSecond/g, "")
                 .toLowerCase();
+              const notesPerBarKey = notesPerSecondElement.replace(
+                "PerSecond",
+                "PerBar",
+              );
+              const notesPerBarValue =
+                typeof (section as Record<string, unknown>)[notesPerBarKey] ===
+                "number"
+                  ? ((section as Record<string, unknown>)[
+                      notesPerBarKey
+                    ] as number)
+                  : undefined;
               const mmData: any = {
                 xVal: isUndated ? null : year,
                 isUndated,
@@ -58,6 +77,7 @@ export default function getChartDataFromMMSources({
 
               mmData.meta = {
                 noteType,
+                notesPerBar: notesPerBarValue,
                 composer: composerName,
                 piece: {
                   id: piece.id,
@@ -69,6 +89,7 @@ export default function getChartDataFromMMSources({
                   ...(hasMultipleMovements ? { rank: mvt.rank } : {}),
                 },
                 section: {
+                  id: section.id,
                   ...(hasMultipleSections ? { rank: section.rank } : {}),
                   metreNumerator: section.metreNumerator,
                   metreDenominator: section.metreDenominator,

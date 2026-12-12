@@ -11,6 +11,7 @@ export type ChartDatum = {
   yVal: number;
   meta: {
     noteType: "structural" | "repeated" | "ornamental" | "staccato";
+    notesPerBar?: number;
     composer: string;
     piece: {
       id: string;
@@ -22,6 +23,7 @@ export type ChartDatum = {
       rank?: number;
     };
     section: {
+      id?: string;
       rank?: number;
       metreNumerator: number;
       metreDenominator: number;

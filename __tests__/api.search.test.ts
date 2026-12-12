@@ -18,6 +18,7 @@ jest.mock("@/utils/server/hasMinimalRole", () => ({
 const mockMMSourceFindMany = jest.fn();
 const mockTempoIndicationFindMany = jest.fn();
 const mockTempoCategoryFindMany = jest.fn();
+const mockTempoCategoriesOnTempoIndicationsFindMany = jest.fn();
 jest.mock("@/utils/server/db", () => ({
   db: {
     mMSource: {
@@ -28,6 +29,10 @@ jest.mock("@/utils/server/db", () => ({
     },
     tempoCategory: {
       findMany: (...args: unknown[]) => mockTempoCategoryFindMany(...args),
+    },
+    tempoCategoriesOnTempoIndications: {
+      findMany: (...args: unknown[]) =>
+        mockTempoCategoriesOnTempoIndicationsFindMany(...args),
     },
   },
 }));
@@ -199,6 +204,119 @@ describe("POST /api/search", () => {
         },
       }),
     );
+  });
+
+  it("filters by pieceId, collectionId, pieceCategory, metres, and contributors with roles", async () => {
+    await postSearch({
+      json: async () => ({
+        composer: { value: "comp-1", label: "Mozart" },
+        pieceId: "piece-k298",
+        pieceCategory: "CHAMBER_INSTRUMENTAL",
+        metres: [{ numerator: 6, denominator: 8 }],
+        contributors: [
+          { id: "p-czerny", type: "person" },
+          { id: "org-peters", type: "organization" },
+        ],
+        contributionRoles: ["MM_PROVIDER", "EDITOR"],
+      }),
+    });
+
+    expect(mockMMSourceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          contributions: {
+            some: {
+              OR: [
+                { personId: { in: ["p-czerny"] } },
+                { organizationId: { in: ["org-peters"] } },
+              ],
+              role: { in: ["MM_PROVIDER", "EDITOR"] },
+            },
+          },
+          pieceVersions: {
+            some: {
+              pieceVersion: {
+                piece: {
+                  composer: { id: "comp-1" },
+                  id: "piece-k298",
+                },
+                category: "CHAMBER_INSTRUMENTAL",
+                movements: {
+                  some: {
+                    sections: {
+                      some: {
+                        OR: [{ metreNumerator: 6, metreDenominator: 8 }],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+  });
+
+  it("post-filters sources by computed notes-per-second speedFilter", async () => {
+    // Section: 4/4, 16 structural notes/bar.
+    // Source fast: QUARTER = 120 -> 2 beats/s -> 0.5 bars/s -> 8 n/s
+    // Source faster: QUARTER = 210 -> 3.5 beats/s -> 0.875 bars/s -> 14 n/s
+    const makeSource = (id: string, bpm: number) => ({
+      id,
+      year: 1840,
+      metronomeMarks: [{ id: `mm-${id}`, sectionId: `sec-${id}`, beatUnit: "QUARTER", bpm }],
+      pieceVersions: [
+        {
+          pieceVersion: {
+            id: `pv-${id}`,
+            category: "KEYBOARD",
+            piece: {
+              id: "piece-1",
+              collectionId: null,
+              composer: { id: "comp-1" },
+            },
+            movements: [
+              {
+                id: `mv-${id}`,
+                rank: 1,
+                sections: [
+                  {
+                    id: `sec-${id}`,
+                    rank: 1,
+                    tempoIndicationId: "ti-1",
+                    metreNumerator: 4,
+                    metreDenominator: 4,
+                    isCommonTime: false,
+                    isCutTime: false,
+                    fastestStructuralNotesPerBar: 16,
+                    fastestBelCantoNotesPerBar: null,
+                    fastestRepeatedNotesPerBar: null,
+                    fastestStaccatoNotesPerBar: null,
+                    fastestOrnamentalNotesPerBar: null,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    mockMMSourceFindMany.mockResolvedValueOnce([
+      makeSource("src-8nps", 120),
+      makeSource("src-14nps", 210),
+    ]);
+
+    const res = await postSearch({
+      json: async () => ({
+        speedFilter: { noteType: "structural", minNps: 12 },
+      }),
+    });
+
+    const data = await res.json();
+    expect(data.mMSources).toHaveLength(1);
+    expect(data.mMSources[0].id).toBe("src-14nps");
   });
 });
 
