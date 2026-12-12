@@ -1,8 +1,14 @@
-import React, { MutableRefObject, useMemo, useState } from "react";
+import React, {
+  MutableRefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import useD3 from "@/hooks/useD3";
 import * as d3 from "d3";
 import Tooltip from "@/ui/Tooltip";
-import { UndatedDisplayMode } from "@/types/chartTypes";
+import { ChartDatum, UndatedDisplayMode } from "@/types/chartTypes";
 
 export type { UndatedDisplayMode };
 
@@ -14,11 +20,30 @@ type ScatterPlotChartProps = {
   yAxisLegend?: string;
   showLegend?: boolean;
   undatedDisplayMode?: UndatedDisplayMode;
+  onPointClick?: (datum: ChartDatum) => void;
+  colorByProvider?: boolean;
 };
+
+function getPointProviderLabel(d: any): string {
+  const contributions = d?.meta?.mm?.mMSource?.contributions;
+  if (Array.isArray(contributions) && contributions.length > 0) {
+    const preferred =
+      contributions.find((c: any) => c.role === "MM_PROVIDER") ??
+      contributions.find((c: any) => c.role === "EDITOR") ??
+      contributions[0];
+    if (preferred?.person) {
+      return `${preferred.person.firstName} ${preferred.person.lastName}`;
+    }
+    if (preferred?.organization?.name) {
+      return preferred.organization.name;
+    }
+  }
+  return d?.meta?.mm?.mMSource?.title || "Unspecified source";
+}
 
 const collideRadius = 3.5;
 const symbolSize = 40;
-const tooltipWidth = 230;
+const tooltipWidth = 320;
 const nodeTransitionDuration = 300;
 const axisColor = "#979797";
 const speedColors = [
@@ -36,10 +61,17 @@ function ScatterPlotChart({
   yAxisLegend = "Nb of notes per second",
   showLegend = true,
   undatedDisplayMode = "right-band",
+  onPointClick,
+  colorByProvider = false,
 }: ScatterPlotChartProps) {
   const [tooltipData, setTooltipData] = useState(null);
   const [tooltipOpacity, setTooltipOpacity] = useState(0);
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
+  const onPointClickRef = useRef(onPointClick);
+  useEffect(() => {
+    onPointClickRef.current = onPointClick;
+  }, [onPointClick]);
+  const hasClickHandler = Boolean(onPointClick);
 
   const visibleData = useMemo(
     () =>
@@ -429,14 +461,39 @@ function ScatterPlotChart({
         .attr("x", -height / 2)
         .text(yAxisLegend);
 
+      // Color scale: by noteType (default) or by primary provider/editor
+      const noteTypeColor = d3
+        .scaleOrdinal<string>()
+        .domain(["structural", "repeated", "ornamental", "staccato"])
+        .range(["#00569c", "#eb39ff", "#fdb925", "#07a800"]);
+
+      const providerNames = colorByProvider
+        ? Array.from(new Set(visibleData.map((d) => getPointProviderLabel(d))))
+        : [];
+      const providerColor = d3
+        .scaleOrdinal<string>()
+        .domain(providerNames)
+        .range(d3.schemeTableau10);
+
+      const getNodeColor = (d: any) =>
+        colorByProvider
+          ? providerColor(getPointProviderLabel(d))
+          : noteTypeColor(d.noteType);
+
       // Add legend
       if (showLegend) {
-        const legendData = [
-          { noteType: "structural", color: "#00569c" },
-          { noteType: "repeated", color: "#eb39ff" },
-          { noteType: "ornamental", color: "#fdb925" },
-          { noteType: "staccato", color: "#07a800" },
-        ];
+        const legendEntries = colorByProvider
+          ? providerNames.slice(0, 10).map((name) => ({
+              label: name.length > 20 ? `${name.slice(0, 19)}…` : name,
+              noteType: "structural",
+              color: providerColor(name),
+            }))
+          : [
+              { label: "structural", noteType: "structural", color: "#00569c" },
+              { label: "repeated", noteType: "repeated", color: "#eb39ff" },
+              { label: "ornamental", noteType: "ornamental", color: "#fdb925" },
+              { label: "staccato", noteType: "staccato", color: "#07a800" },
+            ];
 
         let legend = svg.select(".node-type-legend");
         if (legend.empty()) {
@@ -449,16 +506,17 @@ function ScatterPlotChart({
             .append("rect")
             .attr("class", "legend-background");
         }
+        const legendWidth = colorByProvider ? 165 : 100;
         legendBackground
-          .attr("width", 100) // Adjust width as needed
-          .attr("height", legendData.length * 18 + 10) // Height based on number of items
+          .attr("width", legendWidth)
+          .attr("height", legendEntries.length * 18 + 10)
           .attr("fill", "rgba(125, 125, 125, 0.1)")
-          .attr("rx", 5) // Rounded corners
+          .attr("rx", 5)
           .attr("ry", 5);
 
         const legendItems = legend
           .selectAll(".legend-item")
-          .data(legendData)
+          .data(legendEntries)
           .join("g")
           .attr("class", "legend-item")
           .attr("transform", (d, i) => `translate(0, ${i * 18 + 3})`);
@@ -482,22 +540,16 @@ function ScatterPlotChart({
           .attr("fill", "currentColor")
           .attr("outline-width", "0px")
           .attr("outline-color", "transparent")
-          .text((d) => d.noteType);
+          .text((d) => d.label);
 
         const legendX =
           showUndatedBand &&
           undatedDisplayMode !== "left-band" &&
           datedRange
-            ? Math.max(plotLeft + 8, datedRange[1] - 104)
-            : propWidth - 100;
+            ? Math.max(plotLeft + 8, datedRange[1] - (legendWidth + 4))
+            : propWidth - legendWidth;
         legend.attr("transform", `translate(${legendX}, ${margin.top})`);
       }
-
-      // Color scale: give me a specie name, I return a color
-      const color = d3
-        .scaleOrdinal()
-        .domain(["structural", "repeated", "ornamental", "staccato"])
-        .range(["#00569c", "#eb39ff", "#fdb925", "#07a800"]);
 
       const undatedCenterX = undatedRange
         ? (undatedRange[0] + undatedRange[1]) / 2
@@ -534,15 +586,39 @@ function ScatterPlotChart({
             enter
               .append("path")
               .attr("d", (d) => getShape(d.noteType))
-              .style("fill", (d) => color(d.noteType))
+              .style("fill", (d) => getNodeColor(d))
+              .style("cursor", hasClickHandler ? "pointer" : "default")
               .attr("class", "node")
               .attr("data-mmid", (d) => d.meta.mm.id)
+              .attr("role", hasClickHandler ? "button" : null)
+              .attr("tabindex", hasClickHandler ? "0" : null)
+              .attr("aria-label", (d) =>
+                hasClickHandler
+                  ? `${d.meta?.piece?.title ?? "Source"} (${d.meta?.section?.tempoIndication?.text ?? ""}) — ${Number(d.yVal).toFixed(1)} n/s`
+                  : null,
+              )
               .call((enter) =>
                 enter
                   .transition()
                   .duration(nodeTransitionDuration)
                   .attr("opacity", 1),
               )
+              .on("click", function (_event, d) {
+                if (onPointClickRef.current) {
+                  setTooltipOpacity(0);
+                  onPointClickRef.current(d);
+                }
+              })
+              .on("keydown", function (event, d) {
+                if (
+                  onPointClickRef.current &&
+                  (event.key === "Enter" || event.key === " ")
+                ) {
+                  event.preventDefault();
+                  setTooltipOpacity(0);
+                  onPointClickRef.current(d);
+                }
+              })
               .on("mouseover", function (event, d) {
                 //@ts-ignore
                 d3.select(this)
@@ -584,7 +660,7 @@ function ScatterPlotChart({
                   .duration(200)
                   .attr("opacity", 1)
                   //@ts-ignore
-                  .style("fill", (d) => color(d.noteType))
+                  .style("fill", (d) => getNodeColor(d))
                   .style("stroke", "none");
 
                 // Remove highlight from connected points
@@ -608,7 +684,7 @@ function ScatterPlotChart({
                   .transition()
                   .duration(200)
                   .attr("opacity", 1)
-                  .style("fill", (d) => color(d.noteType))
+                  .style("fill", (d) => getNodeColor(d))
                   .style("stroke", "none");
 
                 setTooltipOpacity(0);
@@ -620,7 +696,14 @@ function ScatterPlotChart({
                 "transform",
                 (d) => `translate(${getTargetX(d)},${yScale(d.yVal)})`,
               )
-              .style("fill", (d) => color(d.noteType)),
+              .style("fill", (d) => getNodeColor(d))
+              .style("cursor", hasClickHandler ? "pointer" : "default")
+              .on("click", function (_event, d) {
+                if (onPointClickRef.current) {
+                  setTooltipOpacity(0);
+                  onPointClickRef.current(d);
+                }
+              }),
           (exit) =>
             exit.call((exit) =>
               exit
@@ -683,7 +766,14 @@ function ScatterPlotChart({
         simulation.stop();
       };
     },
-    [visibleData, propWidth, propHeight, undatedDisplayMode],
+    [
+      visibleData,
+      propWidth,
+      propHeight,
+      undatedDisplayMode,
+      hasClickHandler,
+      colorByProvider,
+    ],
   ) as unknown as MutableRefObject<SVGSVGElement>;
 
   return (
@@ -723,6 +813,7 @@ function ScatterPlotChart({
             : `${Math.max(10, propHeight - tooltipPosition.y + 50)}px`
         }
         opacity={tooltipOpacity}
+        clickable={Boolean(onPointClick)}
       />
     </>
   );
