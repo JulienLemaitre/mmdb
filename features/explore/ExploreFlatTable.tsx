@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ExploreMMRow,
   getRowNpsForNoteType,
@@ -36,6 +36,10 @@ export default function ExploreFlatTable({
   const [quickFilter, setQuickFilter] = useState("");
   const [noteType, setNoteType] = useState<ExploreNoteType>(activeNoteType);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setNoteType(activeNoteType);
+  }, [activeNoteType]);
 
   const handleSort = (col: SortColumn) => {
     if (sortCol === col) {
