@@ -108,16 +108,33 @@ export type ExploreSearchFormProps = {
 function inferBestView(draft: ExploreFilterDraft): ExploreResultViewMode {
   if (draft.contributors.length >= 2) return "matrix";
   if (draft.pieceId || draft.collectionId) return "matrix";
+  const hasSpeedBound =
+    draft.minNps.trim() !== "" || draft.maxNps.trim() !== "";
+  if (
+    hasSpeedBound &&
+    (draft.speedNoteType === "belCanto" || draft.speedNoteType === "repeated")
+  ) {
+    return "table";
+  }
   if (
     draft.selectedCategoryIds.length > 0 ||
     draft.selectedIndications.length > 0 ||
     draft.metres.length > 0 ||
-    draft.minNps.trim() !== "" ||
-    draft.maxNps.trim() !== ""
+    hasSpeedBound
   ) {
     return "chart";
   }
   return "table";
+}
+
+function resolveCategoryIdsByNames(
+  tempoCategories: TempoCategoryOption[],
+  names: string[],
+): string[] {
+  const normalizedTargets = new Set(names.map((n) => n.trim().toLowerCase()));
+  return tempoCategories
+    .filter((cat) => normalizedTargets.has(cat.name.trim().toLowerCase()))
+    .map((cat) => cat.id);
 }
 
 function buildSearchPayload(
@@ -332,6 +349,30 @@ export default function ExploreSearchForm({
     setDraft(INITIAL_DRAFT);
   };
 
+  const applyResearchPreset = (
+    patch: Partial<ExploreFilterDraft>,
+    tab: RightPanelTab = "timeSignatureSpeed",
+  ) => {
+    setDraft({
+      ...INITIAL_DRAFT,
+      ...patch,
+    });
+    setRightTab(tab);
+  };
+
+  const slowCategoryIds = useMemo(
+    () => resolveCategoryIdsByNames(tempoCategories, ["Adagio", "Andante"]),
+    [tempoCategories],
+  );
+  const allegroCategoryIds = useMemo(
+    () => resolveCategoryIdsByNames(tempoCategories, ["Allegro"]),
+    [tempoCategories],
+  );
+  const prestoCategoryIds = useMemo(
+    () => resolveCategoryIdsByNames(tempoCategories, ["Presto"]),
+    [tempoCategories],
+  );
+
   const handleSwitchToExactMode = (indications: TempoIndicationState[]) => {
     updateDraft({ selectedIndications: indications, tempoMode: "text" });
     setRightTab("text");
@@ -518,58 +559,152 @@ export default function ExploreSearchForm({
       className="space-y-3"
     >
       {/* Quick Focus Strip */}
-      <div className="flex flex-wrap items-center gap-2 text-xs px-3 py-2 rounded-lg bg-base-200/50 border border-base-300">
-        <span className="font-semibold opacity-70">Quick focus:</span>
-        <button
-          type="button"
-          onClick={() => setRightTab("categories")}
-          className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
-        >
-          Tempo Categories Spectrum
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setRightTab("timeSignatureSpeed");
-            updateDraft({
-              minNps: "12",
-              maxNps: "",
-              speedNoteType: "structural",
-            });
-          }}
-          className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
-        >
-          Fast passages (≥ 12 n/s)
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setRightTab("timeSignatureSpeed");
-            updateDraft({
-              minNps: "",
-              maxNps: "3",
-              speedNoteType: "structural",
-            });
-          }}
-          className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
-        >
-          Slow passages (≤ 3 n/s)
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setRightTab("text");
-            updateDraft({
-              tempoMode: "text",
-              startYear: "1825",
-              endYear: "1875",
-              includeUndated: false,
-            });
-          }}
-          className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
-        >
-          1825–1875 exact tempo window
-        </button>
+      <div className="space-y-2 text-xs px-3 py-2 rounded-lg bg-base-200/50 border border-base-300">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold opacity-70">Quick focus:</span>
+          <button
+            type="button"
+            onClick={() => setRightTab("categories")}
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
+          >
+            Tempo Categories Spectrum
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRightTab("timeSignatureSpeed");
+              updateDraft({
+                minNps: "12",
+                maxNps: "",
+                speedNoteType: "structural",
+              });
+            }}
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
+          >
+            Fast passages (≥ 12 n/s)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRightTab("timeSignatureSpeed");
+              updateDraft({
+                minNps: "",
+                maxNps: "3",
+                speedNoteType: "structural",
+              });
+            }}
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
+          >
+            Slow passages (≤ 3 n/s)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRightTab("text");
+              updateDraft({
+                tempoMode: "text",
+                startYear: "1825",
+                endYear: "1875",
+                includeUndated: false,
+              });
+            }}
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-base-300"
+          >
+            1825–1875 exact tempo window
+          </button>
+        </div>
+
+        {/* Book Research Presets (Chapter 4 — executable / filterable slices) */}
+        <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-base-300/70">
+          <span className="font-semibold opacity-70">Book presets (Ch. 4):</span>
+          <button
+            type="button"
+            title="Q1: Keyboard works with repeated notes > 7.5 attacks/s (note: speed filter applies ≥ 7.5)"
+            onClick={() =>
+              applyResearchPreset({
+                pieceCategory: PIECE_CATEGORY.KEYBOARD,
+                speedNoteType: "repeated",
+                minNps: "7.5",
+                maxNps: "",
+              })
+            }
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-primary/40 text-primary"
+          >
+            Q1: Repeated notes (&gt; 7.5 n/s)
+          </button>
+          <button
+            type="button"
+            disabled={slowCategoryIds.length === 0}
+            title="Q2 (structural slice): Keyboard slow movements below Allegretto (Adagio & Andante) with structural speed ≥ 10 n/s"
+            onClick={() =>
+              applyResearchPreset({
+                pieceCategory: PIECE_CATEGORY.KEYBOARD,
+                tempoMode: "categories",
+                selectedCategoryIds: slowCategoryIds,
+                speedNoteType: "structural",
+                minNps: "10",
+                maxNps: "",
+              })
+            }
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-primary/40 text-primary"
+          >
+            Q2: Slow structural (≥ 10 n/s)
+          </button>
+          <button
+            type="button"
+            disabled={slowCategoryIds.length === 0}
+            title="Q2 (bel canto slice): Keyboard slow movements below Allegretto (Adagio & Andante) with bel canto ornamentation ≥ 10 n/s"
+            onClick={() =>
+              applyResearchPreset({
+                pieceCategory: PIECE_CATEGORY.KEYBOARD,
+                tempoMode: "categories",
+                selectedCategoryIds: slowCategoryIds,
+                speedNoteType: "belCanto",
+                minNps: "10",
+                maxNps: "",
+              })
+            }
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-primary/40 text-primary"
+          >
+            Q2: Slow bel canto (≥ 10 n/s)
+          </button>
+          <button
+            type="button"
+            disabled={allegroCategoryIds.length === 0}
+            title="Q3a (Allegro slice): Keyboard Allegro movements with fastest structural speed ≥ 10 n/s"
+            onClick={() =>
+              applyResearchPreset({
+                pieceCategory: PIECE_CATEGORY.KEYBOARD,
+                tempoMode: "categories",
+                selectedCategoryIds: allegroCategoryIds,
+                speedNoteType: "structural",
+                minNps: "10",
+                maxNps: "",
+              })
+            }
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-primary/40 text-primary"
+          >
+            Q3a: Fast Allegro (≥ 10 n/s)
+          </button>
+          <button
+            type="button"
+            disabled={prestoCategoryIds.length === 0}
+            title="Q3b (Presto slice): Keyboard Presto/Prestissimo movements with fastest structural speed ≥ 10 n/s"
+            onClick={() =>
+              applyResearchPreset({
+                pieceCategory: PIECE_CATEGORY.KEYBOARD,
+                tempoMode: "categories",
+                selectedCategoryIds: prestoCategoryIds,
+                speedNoteType: "structural",
+                minNps: "10",
+                maxNps: "",
+              })
+            }
+            className="btn btn-ghost btn-xs h-6 min-h-0 border border-primary/40 text-primary"
+          >
+            Q3b: Fast Presto (≥ 10 n/s)
+          </button>
+        </div>
       </div>
 
       {/* 2-Column Unified Progressive Workbench */}

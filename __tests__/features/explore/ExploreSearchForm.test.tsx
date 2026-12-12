@@ -312,4 +312,152 @@ describe("ExploreSearchForm", () => {
       screen.getByRole("button", { name: /Very Slow/i }),
     ).toHaveAttribute("aria-pressed", "false");
   });
+
+  it("applies Book Research Quick Focus presets (Q1, Q2, Q3) cleanly and resets conflicting filters", async () => {
+    const onSearch = jest.fn().mockResolvedValue(true);
+    const researchCategories: TempoCategoryOption[] = [
+      {
+        id: "cat-adagio",
+        name: "Adagio",
+        rank: 1,
+        tempoIndicationCount: 2,
+        tempoIndicationIds: ["ti-1", "ti-2"],
+      },
+      {
+        id: "cat-andante",
+        name: "Andante",
+        rank: 2,
+        tempoIndicationCount: 1,
+        tempoIndicationIds: ["ti-andante"],
+      },
+      {
+        id: "cat-allegro",
+        name: "Allegro",
+        rank: 4,
+        tempoIndicationCount: 2,
+        tempoIndicationIds: ["ti-3", "ti-4"],
+      },
+      {
+        id: "cat-presto",
+        name: "Presto",
+        rank: 5,
+        tempoIndicationCount: 1,
+        tempoIndicationIds: ["ti-presto"],
+      },
+    ];
+
+    render(
+      <ExploreSearchForm
+        {...baseProps}
+        tempoCategories={researchCategories}
+        onSearch={onSearch}
+      />,
+    );
+
+    // Set a year filter first to ensure presets reset prior filters cleanly
+    fireEvent.change(screen.getByLabelText("Start year"), {
+      target: { value: "1800" },
+    });
+
+    // Q1: Repeated notes > 7.5 n/s (Keyboard)
+    fireEvent.click(
+      screen.getByRole("button", { name: /Q1: Repeated notes/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(onSearch).toHaveBeenCalledTimes(1);
+    });
+    expect(onSearch.mock.calls[0][0]).toMatchObject({
+      recommendedView: "table",
+      input: {
+        startYear: null,
+        pieceCategory: PIECE_CATEGORY.KEYBOARD,
+        speedFilter: { noteType: "repeated", minNps: 7.5, maxNps: null },
+      },
+    });
+
+    // Expand form again and test Q2b: Slow bel canto
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Edit search/i }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Q2: Slow bel canto/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(onSearch).toHaveBeenCalledTimes(2);
+    });
+    expect(onSearch.mock.calls[1][0]).toMatchObject({
+      recommendedView: "table",
+      effectiveTempoIndicationIds: ["ti-1", "ti-2", "ti-andante"],
+      input: {
+        pieceCategory: PIECE_CATEGORY.KEYBOARD,
+        tempoCategoryIds: ["cat-adagio", "cat-andante"],
+        speedFilter: { noteType: "belCanto", minNps: 10, maxNps: null },
+      },
+    });
+
+    // Expand form and test Q3b: Fast Presto
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Edit search/i }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Q3b: Fast Presto/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(onSearch).toHaveBeenCalledTimes(3);
+    });
+    expect(onSearch.mock.calls[2][0]).toMatchObject({
+      effectiveTempoIndicationIds: ["ti-presto"],
+      input: {
+        pieceCategory: PIECE_CATEGORY.KEYBOARD,
+        tempoCategoryIds: ["cat-presto"],
+        speedFilter: { noteType: "structural", minNps: 10, maxNps: null },
+      },
+    });
+
+    // Expand form and test Q2: Slow structural + Q3a: Fast Allegro
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Edit search/i }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Q2: Slow structural/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(onSearch).toHaveBeenCalledTimes(4);
+    });
+    expect(onSearch.mock.calls[3][0]).toMatchObject({
+      input: {
+        pieceCategory: PIECE_CATEGORY.KEYBOARD,
+        tempoCategoryIds: ["cat-adagio", "cat-andante"],
+        speedFilter: { noteType: "structural", minNps: 10, maxNps: null },
+      },
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Edit search/i }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Q3a: Fast Allegro/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(onSearch).toHaveBeenCalledTimes(5);
+    });
+    expect(onSearch.mock.calls[4][0]).toMatchObject({
+      effectiveTempoIndicationIds: ["ti-3", "ti-4"],
+      input: {
+        pieceCategory: PIECE_CATEGORY.KEYBOARD,
+        tempoCategoryIds: ["cat-allegro"],
+        speedFilter: { noteType: "structural", minNps: 10, maxNps: null },
+      },
+    });
+  });
 });
