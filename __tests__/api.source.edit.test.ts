@@ -17,6 +17,7 @@ import {
   KEY,
 } from "@/prisma/client";
 import { FeedFormState } from "@/types/feedFormTypes";
+import { enforceUniqueRank } from "@/testUtils/enforceUniqueRank";
 
 const mockGetServerSession = jest.fn();
 jest.mock("next-auth", () => ({
@@ -589,6 +590,75 @@ describe("POST /api/source/[sourceId]/edit", () => {
       (m: any) => m.id === "mm-1",
     );
     expect(updatedMM.bpm).toBe(112);
+  });
+
+  describe("Inserting new ranked rows before existing ones", () => {
+    function ranksById(model: "movement" | "section", scopeField: string, scopeValue: string) {
+      return Object.fromEntries(
+        mockPrisma._store[model]
+          .filter((r: any) => r[scopeField] === scopeValue)
+          .map((r: any) => [r.id, r.rank]),
+      );
+    }
+
+    async function submit(state: FeedFormState) {
+      mockGetServerSession.mockResolvedValue({
+        user: { id: AUTHOR_ID, role: "USER" },
+      });
+      const req: any = { json: async () => ({ feedFormState: state }) };
+      return POST(req, { params: Promise.resolve({ sourceId: SOURCE_ID }) });
+    }
+
+    it("inserts a new movement before an existing one without (pieceVersionId, rank) collision", async () => {
+      enforceUniqueRank(
+        mockPrisma.movement,
+        () => mockPrisma._store.movement,
+        "pieceVersionId",
+      );
+
+      // Baseline: mov-1 (0). State: mov-new (0), mov-1 (1)
+      const state = structuredClone(validSubmittedState);
+      const mov1 = state.pieceVersions![0].movements[0];
+      state.pieceVersions![0].movements = [
+        {
+          ...mov1,
+          id: "mov-new",
+          rank: 0,
+          sections: [{ ...mov1.sections[0], id: "sec-new" }],
+        },
+        { ...mov1, rank: 1 },
+      ];
+
+      const res = await submit(state);
+      expect(res.status).toBe(200);
+      expect(ranksById("movement", "pieceVersionId", "pv-1")).toEqual({
+        "mov-new": 0,
+        "mov-1": 1,
+      });
+    });
+
+    it("inserts a new section before an existing one without (movementId, rank) collision", async () => {
+      enforceUniqueRank(
+        mockPrisma.section,
+        () => mockPrisma._store.section,
+        "movementId",
+      );
+
+      // Baseline: sec-1 (0). State: sec-new (0), sec-1 (1)
+      const state = structuredClone(validSubmittedState);
+      const sec1 = state.pieceVersions![0].movements[0].sections[0];
+      state.pieceVersions![0].movements[0].sections = [
+        { ...sec1, id: "sec-new", rank: 0, metreNumerator: 3 },
+        { ...sec1, rank: 1 },
+      ];
+
+      const res = await submit(state);
+      expect(res.status).toBe(200);
+      expect(ranksById("section", "movementId", "mov-1")).toEqual({
+        "sec-new": 0,
+        "sec-1": 1,
+      });
+    });
   });
 
   it("reuses an existing tempo indication when a new value differs by case", async () => {

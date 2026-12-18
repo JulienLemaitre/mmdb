@@ -15,6 +15,7 @@ import {
   SOURCE_TYPE,
 } from "@/prisma/client";
 import { FeedFormState } from "@/types/feedFormTypes";
+import { enforceUniqueRank } from "@/testUtils/enforceUniqueRank";
 
 const mockGetServerSession = jest.fn();
 jest.mock("next-auth", () => ({
@@ -817,6 +818,114 @@ describe("POST /api/review/[reviewId]/submit", () => {
 
       // Verify movement updates happened (2-phase updates)
       expect(mockPrismaInstance.tx.movement.update).toHaveBeenCalled();
+    });
+
+    it("inserts a new movement before an existing one without (pieceVersionId, rank) collision", async () => {
+      enforceUniqueRank(
+        mockPrismaInstance.tx.movement,
+        () => mockPrismaInstance.store.movement,
+        "pieceVersionId",
+      );
+
+      // Baseline: mov-1 (1). State: mov-new (1), mov-1 (2)
+      const state = buildValidState();
+      const mov1 = state.pieceVersions![0].movements![0];
+      state.pieceVersions![0].movements = [
+        {
+          ...mov1,
+          id: "mov-new",
+          rank: 1,
+          sections: [{ ...mov1.sections![0], id: "sec-new" }],
+        },
+        { ...mov1, rank: 2 },
+      ];
+
+      const req: any = { json: async () => ({ feedFormState: state }) };
+      const res = await submitPost(req, {
+        params: Promise.resolve({ reviewId: REVIEW_ID }),
+      });
+      expect(res.status).toBe(200);
+
+      const ranksById = Object.fromEntries(
+        mockPrismaInstance.store.movement
+          .filter((r) => r.pieceVersionId === "pv-1")
+          .map((r) => [r.id, r.rank]),
+      );
+      expect(ranksById).toEqual({ "mov-new": 1, "mov-1": 2 });
+    });
+
+    it("inserts a new section before an existing one without (movementId, rank) collision", async () => {
+      enforceUniqueRank(
+        mockPrismaInstance.tx.section,
+        () => mockPrismaInstance.store.section,
+        "movementId",
+      );
+
+      const sec2 = {
+        id: "sec-2",
+        rank: 2,
+        metreNumerator: 3,
+        metreDenominator: 4,
+        tempoIndicationId: "tempo-1",
+        isCommonTime: false,
+        isCutTime: false,
+        comment: null,
+        commentForReview: null,
+        fastestStructuralNotesPerBar: 12,
+        fastestBelCantoNotesPerBar: null,
+        fastestStaccatoNotesPerBar: null,
+        fastestRepeatedNotesPerBar: null,
+        fastestOrnamentalNotesPerBar: null,
+      };
+      mockPrismaInstance.store.section.push({
+        id: "sec-2",
+        movementId: "mov-1",
+        rank: 2,
+        metreNumerator: 3,
+        metreDenominator: 4,
+        tempoIndicationId: "tempo-1",
+      });
+
+      // Baseline: sec-1 (1), sec-2 (2)
+      const baseline = buildValidState();
+      baseline.pieceVersions![0].movements![0].sections!.push(sec2);
+      mockGetReviewBaseline.mockResolvedValue({
+        review: {
+          id: REVIEW_ID,
+          creatorId: USER_ID,
+          state: REVIEW_STATE.IN_REVIEW,
+          mMSourceId: MM_SOURCE_ID,
+        },
+        mMSource: { id: MM_SOURCE_ID, title: "Symphony No. 5 Edition" },
+        baseline,
+        globallyReviewed: {
+          personIds: [],
+          organizationIds: [],
+          collectionIds: [],
+          pieceIds: [],
+          pieceVersionIds: [],
+        },
+      });
+
+      // State: sec-1 (1), sec-new (2), sec-2 (3)
+      const state = buildValidState();
+      state.pieceVersions![0].movements![0].sections!.push(
+        { ...sec2, id: "sec-new", rank: 2, metreNumerator: 4 },
+        { ...sec2, rank: 3 },
+      );
+
+      const req: any = { json: async () => ({ feedFormState: state }) };
+      const res = await submitPost(req, {
+        params: Promise.resolve({ reviewId: REVIEW_ID }),
+      });
+      expect(res.status).toBe(200);
+
+      const ranksById = Object.fromEntries(
+        mockPrismaInstance.store.section
+          .filter((r) => r.movementId === "mov-1")
+          .map((r) => [r.id, r.rank]),
+      );
+      expect(ranksById).toEqual({ "sec-1": 1, "sec-new": 2, "sec-2": 3 });
     });
 
     it("performs fork when a pieceVersion is modified and shared with another source", async () => {

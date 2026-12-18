@@ -1,5 +1,6 @@
 import {
   applyRankUpdatesInTwoPhases,
+  createTemporaryRankAllocator,
   PrismaTx,
 } from "@/utils/server/applyRankUpdatesInTwoPhases";
 
@@ -396,5 +397,125 @@ describe("applyRankUpdatesInTwoPhases", () => {
         }),
       ).rejects.toThrow("Unsupported model: UnsupportedModel");
     });
+  });
+});
+
+describe("createTemporaryRankAllocator", () => {
+  /**
+   * Simulates a Prisma `create` that enforces the unique (scope, rank) constraint.
+   */
+  function createRowInStore(
+    tx: any,
+    modelKey: "movement" | "section",
+    scopeField: "pieceVersionId" | "movementId",
+    row: MockRow,
+  ) {
+    const rows: MockRow[] = tx._store[modelKey];
+    const conflict = rows.find(
+      (r) => r[scopeField] === row[scopeField] && r.rank === row.rank,
+    );
+    if (conflict) {
+      throw new Error(
+        `Unique constraint failed on the fields: (${scopeField}, rank). Conflict on rank: ${row.rank}`,
+      );
+    }
+    rows.push({ ...row });
+  }
+
+  it("yields increasing ranks above both existing and target ranks", async () => {
+    const tx = createMockPrismaTx({
+      section: [
+        { id: "sec-1", rank: 1, movementId: "mov-1" },
+        { id: "sec-2", rank: 2, movementId: "mov-1" },
+      ],
+    });
+
+    const nextRank = await createTemporaryRankAllocator(tx, {
+      model: "Section",
+      scope: { movementId: "mov-1" },
+      targetRanks: [1, 2, 3, 8],
+    });
+
+    const first = nextRank();
+    const second = nextRank();
+    expect(first).toBeGreaterThan(8);
+    expect(second).toBe(first + 1);
+  });
+
+  it("works on an empty scope (e.g. a newly created movement)", async () => {
+    const tx = createMockPrismaTx({});
+
+    const nextRank = await createTemporaryRankAllocator(tx, {
+      model: "Movement",
+      scope: { pieceVersionId: "pv-new" },
+      targetRanks: [1, 2],
+    });
+
+    expect(nextRank()).toBeGreaterThan(2);
+  });
+
+  it("allows inserting new sections before an existing one, then applying final ranks without collision", async () => {
+    // Baseline: Largo (1), Fugue (2). Review inserts 6 sections between them; Fugue moves to 8.
+    const tx = createMockPrismaTx({
+      section: [
+        { id: "largo", rank: 1, movementId: "mov-4" },
+        { id: "fugue", rank: 2, movementId: "mov-4" },
+      ],
+    });
+    const finalSections = [
+      { id: "largo", rank: 1, isNew: false },
+      { id: "new-2", rank: 2, isNew: true },
+      { id: "new-3", rank: 3, isNew: true },
+      { id: "new-4", rank: 4, isNew: true },
+      { id: "new-5", rank: 5, isNew: true },
+      { id: "new-6", rank: 6, isNew: true },
+      { id: "new-7", rank: 7, isNew: true },
+      { id: "fugue", rank: 8, isNew: false },
+    ];
+
+    const nextRank = await createTemporaryRankAllocator(tx, {
+      model: "Section",
+      scope: { movementId: "mov-4" },
+      targetRanks: finalSections.map((s) => s.rank),
+    });
+    for (const s of finalSections.filter((s) => s.isNew)) {
+      createRowInStore(tx, "section", "movementId", {
+        id: s.id,
+        movementId: "mov-4",
+        rank: nextRank(),
+      });
+    }
+
+    await applyRankUpdatesInTwoPhases(tx, {
+      model: "Section",
+      scope: { movementId: "mov-4" },
+      updates: finalSections.map(({ id, rank }) => ({ id, rank })),
+    });
+
+    const ranksById = Object.fromEntries(
+      (tx as any)._store.section.map((r: MockRow) => [r.id, r.rank]),
+    );
+    expect(ranksById).toEqual({
+      largo: 1,
+      "new-2": 2,
+      "new-3": 3,
+      "new-4": 4,
+      "new-5": 5,
+      "new-6": 6,
+      "new-7": 7,
+      fugue: 8,
+    });
+  });
+
+  it("throws error when required scope field is missing or empty", async () => {
+    const tx = createMockPrismaTx({});
+
+    await expect(
+      createTemporaryRankAllocator(tx, {
+        model: "Section",
+        scope: { movementId: "" },
+        targetRanks: [1],
+      }),
+    ).rejects.toThrow('Missing required scope field "movementId"');
   });
 });
