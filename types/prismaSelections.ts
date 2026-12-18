@@ -58,7 +58,8 @@ export const mMSourceInclude = {
       organization: true,
     },
   },
-  creator: true,
+  // Never `creator: true`: the full User row carries email and passwordHash.
+  creator: { select: { id: true, name: true } },
   references: true,
   pieceVersions: {
     include: {
