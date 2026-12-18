@@ -4,7 +4,7 @@ import isReqAuthorized from "@/utils/server/isReqAuthorized";
 import getDecodedTokenFromReq from "@/utils/server/getDecodedTokenFromReq";
 
 export async function POST(req: NextRequest) {
-  if (!isReqAuthorized(req)) {
+  if (!(await isReqAuthorized(req))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
     });

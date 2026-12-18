@@ -1,0 +1,435 @@
+### POST review submit
+// @no-log
+POST {{apiUrl}}/review/{{reviewId}}/submit
+Cookie: __Secure-next-auth.session-token={{sessionToken}}
+Content-Type: application/json
+
+{
+  "feedFormState": {
+    "mMSourceDescription": {
+      "id": "2f544e4b-7bb2-42c0-a309-912b2bff845d",
+      "title": "",
+      "type": "EDITION",
+      "link": "https://imslp.org/wiki/Special:ImagefromIndex/51318/sevqs",
+      "permalink": "https://imslp.org/wiki/Special:ImagefromIndex/51318/sevqs",
+      "year": 1819,
+      "isYearEstimated": false,
+      "comment": "\"Hammerklavier\" Sonata",
+      "references": [
+        {
+          "id": "2958c679-75e2-443c-a0ff-fd9f43f549ae",
+          "type": "PLATE_NUMBER",
+          "reference": "2588"
+        }
+      ]
+    },
+    "mMSourceContributions": [
+      {
+        "id": "8b8aaedd-3c30-44b9-b082-e7f7cac5d5a9",
+        "role": "PUBLISHER",
+        "organizationId": "36a13ae1-e11c-4d96-a348-57314ab03974"
+      }
+    ],
+    "mMSourceOnPieceVersions": [
+      {
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4",
+        "rank": 1
+      }
+    ],
+    "organizations": [
+      {
+        "id": "36a13ae1-e11c-4d96-a348-57314ab03974",
+        "name": "Artaria",
+        "isNew": true
+      }
+    ],
+    "collections": [],
+    "persons": [
+      {
+        "id": "905c9d8a-add5-425b-ae98-0141b94506cc",
+        "firstName": "Ludwig van",
+        "lastName": "Beethoven",
+        "birthYear": 1770,
+        "deathYear": 1827,
+        "isNew": true
+      }
+    ],
+    "pieces": [
+      {
+        "id": "472986e3-7929-4a8e-96da-87ba49af2540",
+        "title": "Piano Sonata No.29, Op.106",
+        "nickname": "Hammerklavier Sonata",
+        "composerId": "905c9d8a-add5-425b-ae98-0141b94506cc",
+        "yearOfComposition": 1818,
+        "isNew": true
+      }
+    ],
+    "pieceVersions": [
+      {
+        "id": "db251137-2b25-4133-a01a-0865864608b4",
+        "category": "KEYBOARD",
+        "movements": [
+          {
+            "id": "26ab8c74-f702-4a9e-a737-f746ed70620d",
+            "rank": 1,
+            "key": "B_FLAT_MAJOR",
+            "isVariation": false,
+            "sections": [
+              {
+                "id": "5e921f6f-f211-43e7-8698-fc35e90bc673",
+                "metreNumerator": 2,
+                "metreDenominator": 2,
+                "isCommonTime": false,
+                "isCutTime": true,
+                "fastestStructuralNotesPerBar": 8,
+                "fastestBelCantoNotesPerBar": null,
+                "fastestStaccatoNotesPerBar": 8,
+                "fastestRepeatedNotesPerBar": null,
+                "fastestOrnamentalNotesPerBar": null,
+                "comment": null,
+                "commentForReview": null,
+                "tempoIndication": {
+                  "value": "2fadca09-f577-430a-840e-25f9b5ce16e4",
+                  "label": "Allegro"
+                },
+                "rank": 1,
+                "tempoIndicationId": "2fadca09-f577-430a-840e-25f9b5ce16e4"
+              }
+            ]
+          },
+          {
+            "id": "50b42052-06f5-4610-a5f7-e92f30341095",
+            "rank": 2,
+            "key": "B_FLAT_MAJOR",
+            "isVariation": false,
+            "sections": [
+              {
+                "id": "406a828f-01f1-491d-8aa3-cb72b4e131e1",
+                "metreNumerator": 3,
+                "metreDenominator": 4,
+                "isCommonTime": false,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 12,
+                "fastestBelCantoNotesPerBar": null,
+                "fastestStaccatoNotesPerBar": 9,
+                "fastestRepeatedNotesPerBar": 12,
+                "fastestOrnamentalNotesPerBar": 12,
+                "comment": "FSN - 16ths because of the recurring figure dotted 8th - 16th",
+                "commentForReview": null,
+                "tempoIndication": {
+                  "value": "573d2da9-aafb-4c9b-93cb-1c108120ccd2",
+                  "label": "Assai vivace"
+                },
+                "rank": 1,
+                "tempoIndicationId": "573d2da9-aafb-4c9b-93cb-1c108120ccd2"
+              }
+            ]
+          },
+          {
+            "id": "496104e7-b810-4f61-b103-18deb01fd82a",
+            "rank": 3,
+            "key": "F_SHARP_MINOR",
+            "isVariation": false,
+            "sections": [
+              {
+                "id": "e22d6b05-0d36-4bce-94ca-02ca28c0c225",
+                "metreNumerator": 6,
+                "metreDenominator": 8,
+                "isCommonTime": false,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 36,
+                "fastestBelCantoNotesPerBar": null,
+                "fastestStaccatoNotesPerBar": null,
+                "fastestRepeatedNotesPerBar": 24,
+                "fastestOrnamentalNotesPerBar": 24,
+                "comment": "FSN: p.37 (score) left hand 2d line",
+                "commentForReview": null,
+                "tempoIndication": {
+                  "value": "96d9070e-5371-4a08-b05f-4959197960d1",
+                  "label": "Adagio sostenuto"
+                },
+                "rank": 1,
+                "tempoIndicationId": "96d9070e-5371-4a08-b05f-4959197960d1"
+              }
+            ]
+          },
+          {
+            "id": "95290d59-5030-48da-9357-c0c90f7caa8b",
+            "rank": 4,
+            "key": "B_FLAT_MAJOR",
+            "isVariation": false,
+            "sections": [
+              {
+                "id": "41013ef7-0822-4273-b9c0-b6c714087a14",
+                "metreNumerator": 4,
+                "metreDenominator": 4,
+                "isCommonTime": true,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 48,
+                "fastestBelCantoNotesPerBar": null,
+                "fastestStaccatoNotesPerBar": null,
+                "fastestRepeatedNotesPerBar": null,
+                "fastestOrnamentalNotesPerBar": 64,
+                "comment": null,
+                "commentForReview": null,
+                "tempoIndication": {
+                  "value": "f67c3459-b2d3-489e-8468-52df7e8f4ea5",
+                  "label": "Largo"
+                },
+                "rank": 1,
+                "tempoIndicationId": "f67c3459-b2d3-489e-8468-52df7e8f4ea5"
+              },
+              {
+                "id": "d753479e-66bf-40e6-93b0-20b26bc6efe2",
+                "metreNumerator": 4,
+                "metreDenominator": 4,
+                "isCommonTime": true,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 32,
+                "fastestBelCantoNotesPerBar": null,
+                "fastestStaccatoNotesPerBar": null,
+                "fastestRepeatedNotesPerBar": null,
+                "fastestOrnamentalNotesPerBar": null,
+                "comment": "",
+                "commentForReview": null,
+                "tempoIndication": {
+                  "value": "0f103e2b-bc28-4eb8-880c-7783e88c87a2",
+                  "label": "Un poco più vivace"
+                },
+                "rank": 2,
+                "tempoIndicationId": "0f103e2b-bc28-4eb8-880c-7783e88c87a2"
+              },
+              {
+                "id": "597c3feb-5fc4-4871-b695-c0dc85666f89",
+                "metreNumerator": 4,
+                "metreDenominator": 4,
+                "isCommonTime": true,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 32,
+                "tempoIndication": {
+                  "value": "08dfd2dd-9ad6-4fe2-9020-7cb623a60f11",
+                  "label": "Tempo Primo"
+                },
+                "rank": 3,
+                "tempoIndicationId": "08dfd2dd-9ad6-4fe2-9020-7cb623a60f11"
+              },
+              {
+                "id": "4810a184-3c48-4a38-b624-593873e0eb5c",
+                "metreNumerator": 4,
+                "metreDenominator": 4,
+                "isCommonTime": true,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 16,
+                "tempoIndication": {
+                  "value": "2fadca09-f577-430a-840e-25f9b5ce16e4",
+                  "label": "Allegro"
+                },
+                "rank": 4,
+                "tempoIndicationId": "2fadca09-f577-430a-840e-25f9b5ce16e4"
+              },
+              {
+                "id": "fd2027f7-8404-431e-9b49-034c7c77467d",
+                "metreNumerator": 4,
+                "metreDenominator": 4,
+                "isCommonTime": true,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 48,
+                "tempoIndication": {
+                  "value": "08dfd2dd-9ad6-4fe2-9020-7cb623a60f11",
+                  "label": "Tempo Primo"
+                },
+                "rank": 5,
+                "tempoIndicationId": "08dfd2dd-9ad6-4fe2-9020-7cb623a60f11"
+              },
+              {
+                "id": "5f029d6c-2612-4255-accd-a9870eada836",
+                "metreNumerator": 4,
+                "metreDenominator": 4,
+                "isCommonTime": true,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 16,
+                "fastestRepeatedNotesPerBar": 16,
+                "tempoIndication": {
+                  "value": "8700c6af-ad1a-4df9-9c00-22edd89a558c",
+                  "label": "A tempo"
+                },
+                "rank": 6,
+                "tempoIndicationId": "8700c6af-ad1a-4df9-9c00-22edd89a558c"
+              },
+              {
+                "id": "8ed7278c-f565-4519-b635-24a5898ae82a",
+                "metreNumerator": 4,
+                "metreDenominator": 4,
+                "isCommonTime": true,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 16,
+                "fastestRepeatedNotesPerBar": 16,
+                "tempoIndication": {
+                  "value": "b60f45e1-0fe6-45f1-8d4f-2582e596f465",
+                  "label": "Prestissimo"
+                },
+                "rank": 7,
+                "tempoIndicationId": "b60f45e1-0fe6-45f1-8d4f-2582e596f465"
+              },
+              {
+                "id": "56f75498-8e74-479c-a541-e57a1f67400e",
+                "metreNumerator": 3,
+                "metreDenominator": 4,
+                "isCommonTime": false,
+                "isCutTime": false,
+                "fastestStructuralNotesPerBar": 12,
+                "fastestBelCantoNotesPerBar": null,
+                "fastestStaccatoNotesPerBar": null,
+                "fastestRepeatedNotesPerBar": null,
+                "fastestOrnamentalNotesPerBar": null,
+                "comment": "Fugue",
+                "commentForReview": null,
+                "tempoIndication": {
+                  "value": "f230fefd-c048-472f-a2aa-793a5d521bb9",
+                  "label": "Allegro risoluto"
+                },
+                "rank": 8,
+                "tempoIndicationId": "f230fefd-c048-472f-a2aa-793a5d521bb9"
+              }
+            ]
+          }
+        ],
+        "pieceId": "472986e3-7929-4a8e-96da-87ba49af2540",
+        "isNew": true
+      }
+    ],
+    "tempoIndications": [
+      {
+        "id": "2fadca09-f577-430a-840e-25f9b5ce16e4",
+        "text": "Allegro"
+      },
+      {
+        "id": "573d2da9-aafb-4c9b-93cb-1c108120ccd2",
+        "text": "Assai vivace"
+      },
+      {
+        "id": "96d9070e-5371-4a08-b05f-4959197960d1",
+        "text": "Adagio sostenuto"
+      },
+      {
+        "id": "f67c3459-b2d3-489e-8468-52df7e8f4ea5",
+        "text": "Largo"
+      },
+      {
+        "id": "f230fefd-c048-472f-a2aa-793a5d521bb9",
+        "text": "Allegro risoluto"
+      },
+      {
+        "id": "0f103e2b-bc28-4eb8-880c-7783e88c87a2",
+        "text": "Un poco più vivace"
+      },
+      {
+        "id": "08dfd2dd-9ad6-4fe2-9020-7cb623a60f11",
+        "text": "Tempo Primo"
+      },
+      {
+        "id": "8700c6af-ad1a-4df9-9c00-22edd89a558c",
+        "text": "A tempo"
+      },
+      {
+        "id": "b60f45e1-0fe6-45f1-8d4f-2582e596f465",
+        "text": "Prestissimo"
+      }
+    ],
+    "metronomeMarks": [
+      {
+        "id": "c17d4e87-05be-44e6-9811-ef8dceb8ec96",
+        "sectionId": "5e921f6f-f211-43e7-8698-fc35e90bc673",
+        "bpm": 138,
+        "comment": null,
+        "beatUnit": "HALF",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "id": "89c6a92d-29a0-407f-a9be-704df15e1714",
+        "sectionId": "406a828f-01f1-491d-8aa3-cb72b4e131e1",
+        "bpm": 80,
+        "comment": null,
+        "beatUnit": "DOTTED_HALF",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "id": "94cad251-fbbb-4ab7-9218-047e0abf208b",
+        "sectionId": "e22d6b05-0d36-4bce-94ca-02ca28c0c225",
+        "bpm": 92,
+        "comment": null,
+        "beatUnit": "EIGHTH",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "id": "d25051c9-5910-45a1-8547-9e6afb463325",
+        "sectionId": "41013ef7-0822-4273-b9c0-b6c714087a14",
+        "bpm": 76,
+        "comment": null,
+        "beatUnit": "SIXTEENTH",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "id": "f7b634c8-1c78-4b22-9e4b-f94546464ec3",
+        "sectionId": "56f75498-8e74-479c-a541-e57a1f67400e",
+        "bpm": 144,
+        "comment": null,
+        "beatUnit": "QUARTER",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "sectionId": "d753479e-66bf-40e6-93b0-20b26bc6efe2",
+        "noMM": true,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "sectionId": "597c3feb-5fc4-4871-b695-c0dc85666f89",
+        "bpm": 76,
+        "comment": "",
+        "beatUnit": "SIXTEENTH",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "sectionId": "4810a184-3c48-4a38-b624-593873e0eb5c",
+        "noMM": true,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "sectionId": "fd2027f7-8404-431e-9b49-034c7c77467d",
+        "bpm": 76,
+        "comment": "",
+        "beatUnit": "SIXTEENTH",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "sectionId": "5f029d6c-2612-4255-accd-a9870eada836",
+        "bpm": 76,
+        "comment": "",
+        "beatUnit": "SIXTEENTH",
+        "noMM": false,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      },
+      {
+        "sectionId": "8ed7278c-f565-4519-b635-24a5898ae82a",
+        "noMM": true,
+        "pieceVersionId": "db251137-2b25-4133-a01a-0865864608b4"
+      }
+    ],
+    "formInfo": {
+      "currentStepRank": 5,
+      "introDone": true,
+      "allSourceOnPieceVersionsDone": true,
+      "isSourceOnPieceVersionformOpen": false,
+      "formType": "single"
+    }
+  }
+}
+
+###

@@ -7,15 +7,26 @@ export async function GET(
   props: { params: Promise<{ id: string }> },
 ) {
   const params = await props.params;
-  if (!isReqAuthorized(req)) {
+  const caller = await isReqAuthorized(req, [
+    "USER",
+    "EDITOR",
+    "REVIEWER",
+    "ADMIN",
+  ]);
+  if (!caller) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
+    });
+  }
+  if (caller.id !== params.id && caller.role !== "ADMIN") {
+    return new Response(JSON.stringify({ error: "Forbidden" }), {
+      status: 403,
     });
   }
 
   const userInfos = await db.user.findFirst({
     where: { id: params.id },
-    select: { id: true, name: true },
+    omit: { passwordHash: true },
   });
   return new Response(JSON.stringify(userInfos));
 }
