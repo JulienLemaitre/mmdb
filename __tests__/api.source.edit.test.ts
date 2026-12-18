@@ -17,6 +17,7 @@ import {
   KEY,
 } from "@/prisma/client";
 import { FeedFormState } from "@/types/feedFormTypes";
+import { enforceUniqueRank } from "@/testUtils/enforceUniqueRank";
 
 const mockGetServerSession = jest.fn();
 jest.mock("next-auth", () => ({
@@ -592,42 +593,6 @@ describe("POST /api/source/[sourceId]/edit", () => {
   });
 
   describe("Inserting new ranked rows before existing ones", () => {
-    /**
-     * Enforces the unique (scope, rank) constraint of a ranked model on the mock, like PostgreSQL does.
-     */
-    function enforceUniqueRank(
-      model: "movement" | "section",
-      scopeField: "pieceVersionId" | "movementId",
-    ) {
-      const delegate = mockPrisma[model];
-      const assertRankIsFree = (id: string, scopeValue: string, rank: number) => {
-        const conflict = mockPrisma._store[model].find(
-          (r: any) =>
-            r.id !== id && r[scopeField] === scopeValue && r.rank === rank,
-        );
-        if (conflict) {
-          throw new Error(
-            `Unique constraint failed on the fields: (${scopeField}, rank). Conflict on rank: ${rank}`,
-          );
-        }
-      };
-      const defaultCreate = delegate.create.getMockImplementation();
-      const defaultUpdate = delegate.update.getMockImplementation();
-      delegate.create.mockImplementation(async (args: any) => {
-        assertRankIsFree(args.data.id, args.data[scopeField], args.data.rank);
-        return defaultCreate(args);
-      });
-      delegate.update.mockImplementation(async (args: any) => {
-        if (typeof args.data.rank === "number") {
-          const row = mockPrisma._store[model].find(
-            (r: any) => r.id === args.where.id,
-          );
-          assertRankIsFree(args.where.id, row?.[scopeField], args.data.rank);
-        }
-        return defaultUpdate(args);
-      });
-    }
-
     function ranksById(model: "movement" | "section", scopeField: string, scopeValue: string) {
       return Object.fromEntries(
         mockPrisma._store[model]
@@ -645,7 +610,11 @@ describe("POST /api/source/[sourceId]/edit", () => {
     }
 
     it("inserts a new movement before an existing one without (pieceVersionId, rank) collision", async () => {
-      enforceUniqueRank("movement", "pieceVersionId");
+      enforceUniqueRank(
+        mockPrisma.movement,
+        () => mockPrisma._store.movement,
+        "pieceVersionId",
+      );
 
       // Baseline: mov-1 (0). State: mov-new (0), mov-1 (1)
       const state = structuredClone(validSubmittedState);
@@ -669,7 +638,11 @@ describe("POST /api/source/[sourceId]/edit", () => {
     });
 
     it("inserts a new section before an existing one without (movementId, rank) collision", async () => {
-      enforceUniqueRank("section", "movementId");
+      enforceUniqueRank(
+        mockPrisma.section,
+        () => mockPrisma._store.section,
+        "movementId",
+      );
 
       // Baseline: sec-1 (0). State: sec-new (0), sec-1 (1)
       const state = structuredClone(validSubmittedState);
