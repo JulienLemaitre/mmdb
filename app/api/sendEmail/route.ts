@@ -21,7 +21,7 @@ const emailTypeList = [
 ];
 
 export async function POST(request: NextRequest) {
-  if (!isReqAuthorized(request)) {
+  if (!(await isReqAuthorized(request))) {
     return NextResponse.json({ error: `Unauthorized` }, { status: 401 });
   }
 

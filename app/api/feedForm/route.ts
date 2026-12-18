@@ -27,7 +27,7 @@ import { deduplicateNewPersonsAndOrganizations } from "@/utils/server/deduplicat
  * - 200 OK along with the persisted entities upon successful completion.
  */
 export async function POST(request: NextRequest) {
-  if (!isReqAuthorized(request)) {
+  if (!(await isReqAuthorized(request))) {
     return NextResponse.json({ error: `Unauthorized` }, { status: 401 });
   }
 
