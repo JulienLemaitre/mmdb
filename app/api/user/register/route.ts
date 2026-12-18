@@ -41,7 +41,10 @@ export async function POST(request: Request) {
   };
 
   // Persist the user in db
-  const createdUser = await db.user.create({ data: newUser });
+  const createdUser = await db.user.create({
+    data: newUser,
+    select: { id: true, name: true, email: true },
+  });
 
   if (!createdUser) {
     return new Response(

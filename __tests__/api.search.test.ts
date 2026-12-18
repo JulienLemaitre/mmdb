@@ -318,6 +318,34 @@ describe("POST /api/search", () => {
     expect(data.mMSources).toHaveLength(1);
     expect(data.mMSources[0].id).toBe("src-14nps");
   });
+
+  it("never exposes the creator's email or passwordHash", async () => {
+    const fullUserRow = {
+      id: "user-1",
+      name: "Alice",
+      email: "alice@example.com",
+      passwordHash: "$2b$10$hash",
+      role: "EDITOR",
+    };
+    // Simulates Prisma applying the `creator` selection of the query.
+    mockMMSourceFindMany.mockImplementationOnce(async ({ include }) => {
+      const select = include.creator?.select;
+      const creator = select
+        ? Object.fromEntries(
+            Object.keys(select).map((key) => [key, fullUserRow[key]]),
+          )
+        : fullUserRow;
+      return [{ id: "src-1", creator, pieceVersions: [], metronomeMarks: [] }];
+    });
+
+    const res = await postSearch({ json: async () => ({}) });
+    const data = await res.json();
+
+    expect(data.mMSources[0].creator).toEqual({ id: "user-1", name: "Alice" });
+    const payload = JSON.stringify(data);
+    expect(payload).not.toContain('"passwordHash"');
+    expect(payload).not.toContain('"email"');
+  });
 });
 
 describe("GET /api/getAll/tempoCategories", () => {

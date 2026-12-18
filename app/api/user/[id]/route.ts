@@ -15,6 +15,7 @@ export async function GET(
 
   const userInfos = await db.user.findFirst({
     where: { id: params.id },
+    select: { id: true, name: true },
   });
   return new Response(JSON.stringify(userInfos));
 }
