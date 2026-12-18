@@ -24,8 +24,6 @@ export async function GET(
     data: { emailVerified: new Date() },
   });
 
-  console.log(`[user/verify GET] updated user :`, user);
-
   if (user) {
     const { passwordHash, ...userWithoutPassword } = user;
     redirect("/login?message=Email verified");

@@ -3,7 +3,7 @@ import { db } from "@/utils/server/db";
 import isReqAuthorized from "@/utils/server/isReqAuthorized";
 
 export async function POST(req: NextRequest) {
-  if (!isReqAuthorized(req)) {
+  if (!(await isReqAuthorized(req))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
     });

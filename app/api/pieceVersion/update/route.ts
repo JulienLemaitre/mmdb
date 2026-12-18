@@ -6,7 +6,7 @@ import getDecodedTokenFromReq from "@/utils/server/getDecodedTokenFromReq";
 import { Prisma, Movement, PieceVersion, Section } from "@/prisma/client";
 
 export async function POST(req: NextRequest) {
-  if (!isReqAuthorized(req)) {
+  if (!(await isReqAuthorized(req))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
     });
