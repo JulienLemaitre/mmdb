@@ -234,4 +234,72 @@ export async function applyRankUpdatesInTwoPhases(
   return { updatedCount: itemsToUpdate.length };
 }
 
+type WithTargetRanksInsteadOfUpdates<T> = T extends unknown
+  ? Omit<T, "updates"> & { targetRanks: Array<number | null | undefined> }
+  : never;
+
+export type CreateTemporaryRankAllocatorParams =
+  WithTargetRanksInsteadOfUpdates<ApplyRankUpdatesParams>;
+
+/**
+ * Returns a function that yields temporary out-of-range ranks, to be used when creating
+ * new rows in a ranked scope.
+ *
+ * New rows must not be created directly with their final rank: an existing row of the
+ * same scope may still occupy that rank until `applyRankUpdatesInTwoPhases` moves it,
+ * which would violate the unique (scope, rank) constraint. Create the new rows with
+ * the ranks yielded by this allocator, then call `applyRankUpdatesInTwoPhases` with
+ * all final ranks (existing and new rows) to put everything in place.
+ */
+export async function createTemporaryRankAllocator(
+  tx: PrismaTx,
+  params: CreateTemporaryRankAllocatorParams,
+): Promise<() => number> {
+  const { model, scope, targetRanks } = params as {
+    model: string;
+    scope: Record<string, string>;
+    targetRanks: Array<number | null | undefined>;
+  };
+
+  const config = MODEL_CONFIGS[model];
+  if (!config) {
+    throw new Error(
+      `[createTemporaryRankAllocator] Unsupported model: ${String(model)}`,
+    );
+  }
+
+  const whereScope = config.getWhereScope(scope);
+  if (!whereScope[config.scopeField]) {
+    throw new Error(
+      `[createTemporaryRankAllocator] Missing required scope field "${config.scopeField}" for model ${model}`,
+    );
+  }
+
+  const delegate = (tx as any)[config.delegateKey];
+  if (!delegate) {
+    throw new Error(
+      `[createTemporaryRankAllocator] Delegate "${config.delegateKey}" not found on transaction client`,
+    );
+  }
+
+  const existingRows: any[] = await delegate.findMany({
+    where: whereScope,
+    select: {
+      id: true,
+      [config.rankField]: true,
+    },
+  });
+
+  const knownRanks = [
+    ...existingRows
+      .map((row) => row[config.rankField])
+      .filter((r): r is number => typeof r === "number"),
+    ...targetRanks.filter((r): r is number => typeof r === "number"),
+  ];
+  const maxRank = knownRanks.length > 0 ? Math.max(...knownRanks) : 0;
+
+  let nextTemporaryRank = Math.max(5000, maxRank + 5000);
+  return () => ++nextTemporaryRank;
+}
+
 export default applyRankUpdatesInTwoPhases;

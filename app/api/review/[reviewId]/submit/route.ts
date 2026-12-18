@@ -18,7 +18,10 @@ import { computeChangedFieldPaths } from "@/features/review/reviewDiff";
 import { forkModifiedSharedPieceVersions } from "@/utils/server/forkModifiedSharedPieceVersions";
 import { composeAuditEntries } from "@/features/review/utils/auditCompose";
 import { computeMMSourceDerivedData } from "@/utils/server/computeMMSourceDerivedData";
-import { applyRankUpdatesInTwoPhases } from "@/utils/server/applyRankUpdatesInTwoPhases";
+import {
+  applyRankUpdatesInTwoPhases,
+  createTemporaryRankAllocator,
+} from "@/utils/server/applyRankUpdatesInTwoPhases";
 import { fetchAPI } from "@/utils/fetchAPI";
 import { debug, prodLog } from "@/utils/debugLogger";
 import { deduplicateNewTempoIndications } from "@/utils/server/deduplicateNewTempoIndications";
@@ -622,6 +625,13 @@ export async function POST(
 
         // Movements (creation & non-rank field updates)
         for (const pv of finalState.pieceVersions ?? []) {
+          // New movements are created with temporary out-of-range ranks; final ranks are
+          // applied below by the 2-phase update (avoids (pieceVersionId, rank) collisions).
+          const nextTemporaryMovementRank = await createTemporaryRankAllocator(tx, {
+            model: "Movement",
+            scope: { pieceVersionId: pv.id },
+            targetRanks: (pv.movements ?? []).map((m) => m.rank),
+          });
           for (const m of pv.movements ?? []) {
             if (!m.id) continue;
             if (!baselineMovementIds.has(m.id)) {
@@ -629,7 +639,7 @@ export async function POST(
                 data: {
                   id: m.id,
                   pieceVersionId: pv.id,
-                  rank: m.rank,
+                  rank: nextTemporaryMovementRank(),
                   key: m.key ?? null,
                   isVariation: m.isVariation ?? false,
                 },
@@ -661,6 +671,13 @@ export async function POST(
         // Sections (creation & non-rank field updates)
         for (const pv of finalState.pieceVersions ?? []) {
           for (const m of pv.movements ?? []) {
+            // New sections are created with temporary out-of-range ranks; final ranks are
+            // applied below by the 2-phase update (avoids (movementId, rank) collisions).
+            const nextTemporarySectionRank = await createTemporaryRankAllocator(tx, {
+              model: "Section",
+              scope: { movementId: m.id },
+              targetRanks: (m.sections ?? []).map((s) => s.rank),
+            });
             for (const s of m.sections ?? []) {
               if (!s.id) continue;
               if (!baselineSectionIds.has(s.id)) {
@@ -668,7 +685,7 @@ export async function POST(
                   data: {
                     id: s.id,
                     movementId: m.id,
-                    rank: s.rank,
+                    rank: nextTemporarySectionRank(),
                     metreNumerator: s.metreNumerator ?? null,
                     metreDenominator: s.metreDenominator ?? null,
                     isCommonTime: s.isCommonTime ?? false,

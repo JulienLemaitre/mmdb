@@ -591,6 +591,103 @@ describe("POST /api/source/[sourceId]/edit", () => {
     expect(updatedMM.bpm).toBe(112);
   });
 
+  describe("Inserting new ranked rows before existing ones", () => {
+    /**
+     * Enforces the unique (scope, rank) constraint of a ranked model on the mock, like PostgreSQL does.
+     */
+    function enforceUniqueRank(
+      model: "movement" | "section",
+      scopeField: "pieceVersionId" | "movementId",
+    ) {
+      const delegate = mockPrisma[model];
+      const assertRankIsFree = (id: string, scopeValue: string, rank: number) => {
+        const conflict = mockPrisma._store[model].find(
+          (r: any) =>
+            r.id !== id && r[scopeField] === scopeValue && r.rank === rank,
+        );
+        if (conflict) {
+          throw new Error(
+            `Unique constraint failed on the fields: (${scopeField}, rank). Conflict on rank: ${rank}`,
+          );
+        }
+      };
+      const defaultCreate = delegate.create.getMockImplementation();
+      const defaultUpdate = delegate.update.getMockImplementation();
+      delegate.create.mockImplementation(async (args: any) => {
+        assertRankIsFree(args.data.id, args.data[scopeField], args.data.rank);
+        return defaultCreate(args);
+      });
+      delegate.update.mockImplementation(async (args: any) => {
+        if (typeof args.data.rank === "number") {
+          const row = mockPrisma._store[model].find(
+            (r: any) => r.id === args.where.id,
+          );
+          assertRankIsFree(args.where.id, row?.[scopeField], args.data.rank);
+        }
+        return defaultUpdate(args);
+      });
+    }
+
+    function ranksById(model: "movement" | "section", scopeField: string, scopeValue: string) {
+      return Object.fromEntries(
+        mockPrisma._store[model]
+          .filter((r: any) => r[scopeField] === scopeValue)
+          .map((r: any) => [r.id, r.rank]),
+      );
+    }
+
+    async function submit(state: FeedFormState) {
+      mockGetServerSession.mockResolvedValue({
+        user: { id: AUTHOR_ID, role: "USER" },
+      });
+      const req: any = { json: async () => ({ feedFormState: state }) };
+      return POST(req, { params: Promise.resolve({ sourceId: SOURCE_ID }) });
+    }
+
+    it("inserts a new movement before an existing one without (pieceVersionId, rank) collision", async () => {
+      enforceUniqueRank("movement", "pieceVersionId");
+
+      // Baseline: mov-1 (0). State: mov-new (0), mov-1 (1)
+      const state = structuredClone(validSubmittedState);
+      const mov1 = state.pieceVersions![0].movements[0];
+      state.pieceVersions![0].movements = [
+        {
+          ...mov1,
+          id: "mov-new",
+          rank: 0,
+          sections: [{ ...mov1.sections[0], id: "sec-new" }],
+        },
+        { ...mov1, rank: 1 },
+      ];
+
+      const res = await submit(state);
+      expect(res.status).toBe(200);
+      expect(ranksById("movement", "pieceVersionId", "pv-1")).toEqual({
+        "mov-new": 0,
+        "mov-1": 1,
+      });
+    });
+
+    it("inserts a new section before an existing one without (movementId, rank) collision", async () => {
+      enforceUniqueRank("section", "movementId");
+
+      // Baseline: sec-1 (0). State: sec-new (0), sec-1 (1)
+      const state = structuredClone(validSubmittedState);
+      const sec1 = state.pieceVersions![0].movements[0].sections[0];
+      state.pieceVersions![0].movements[0].sections = [
+        { ...sec1, id: "sec-new", rank: 0, metreNumerator: 3 },
+        { ...sec1, rank: 1 },
+      ];
+
+      const res = await submit(state);
+      expect(res.status).toBe(200);
+      expect(ranksById("section", "movementId", "mov-1")).toEqual({
+        "sec-new": 0,
+        "sec-1": 1,
+      });
+    });
+  });
+
   it("reuses an existing tempo indication when a new value differs by case", async () => {
     mockGetServerSession.mockResolvedValue({
       user: { id: AUTHOR_ID, role: "USER" },

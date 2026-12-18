@@ -819,6 +819,139 @@ describe("POST /api/review/[reviewId]/submit", () => {
       expect(mockPrismaInstance.tx.movement.update).toHaveBeenCalled();
     });
 
+    /**
+     * Enforces the unique (scope, rank) constraint of a ranked model on the mock, like PostgreSQL does.
+     */
+    function enforceUniqueRank(
+      model: "movement" | "section",
+      scopeField: "pieceVersionId" | "movementId",
+    ) {
+      const delegate = mockPrismaInstance.tx[model];
+      const assertRankIsFree = (id: string, scopeValue: string, rank: number) => {
+        const conflict = mockPrismaInstance.store[model].find(
+          (r) => r.id !== id && r[scopeField] === scopeValue && r.rank === rank,
+        );
+        if (conflict) {
+          throw new Error(
+            `Unique constraint failed on the fields: (${scopeField}, rank). Conflict on rank: ${rank}`,
+          );
+        }
+      };
+      const defaultCreate = delegate.create.getMockImplementation();
+      const defaultUpdate = delegate.update.getMockImplementation();
+      delegate.create.mockImplementation(async (args: any) => {
+        assertRankIsFree(args.data.id, args.data[scopeField], args.data.rank);
+        return defaultCreate(args);
+      });
+      delegate.update.mockImplementation(async (args: any) => {
+        if (typeof args.data.rank === "number") {
+          const row = mockPrismaInstance.store[model].find((r) => r.id === args.where.id);
+          assertRankIsFree(args.where.id, row?.[scopeField], args.data.rank);
+        }
+        return defaultUpdate(args);
+      });
+    }
+
+    it("inserts a new movement before an existing one without (pieceVersionId, rank) collision", async () => {
+      enforceUniqueRank("movement", "pieceVersionId");
+
+      // Baseline: mov-1 (1). State: mov-new (1), mov-1 (2)
+      const state = buildValidState();
+      const mov1 = state.pieceVersions![0].movements![0];
+      state.pieceVersions![0].movements = [
+        {
+          ...mov1,
+          id: "mov-new",
+          rank: 1,
+          sections: [{ ...mov1.sections![0], id: "sec-new" }],
+        },
+        { ...mov1, rank: 2 },
+      ];
+
+      const req: any = { json: async () => ({ feedFormState: state }) };
+      const res = await submitPost(req, {
+        params: Promise.resolve({ reviewId: REVIEW_ID }),
+      });
+      expect(res.status).toBe(200);
+
+      const ranksById = Object.fromEntries(
+        mockPrismaInstance.store.movement
+          .filter((r) => r.pieceVersionId === "pv-1")
+          .map((r) => [r.id, r.rank]),
+      );
+      expect(ranksById).toEqual({ "mov-new": 1, "mov-1": 2 });
+    });
+
+    it("inserts a new section before an existing one without (movementId, rank) collision", async () => {
+      enforceUniqueRank("section", "movementId");
+
+      const sec2 = {
+        id: "sec-2",
+        rank: 2,
+        metreNumerator: 3,
+        metreDenominator: 4,
+        tempoIndicationId: "tempo-1",
+        isCommonTime: false,
+        isCutTime: false,
+        comment: null,
+        commentForReview: null,
+        fastestStructuralNotesPerBar: 12,
+        fastestBelCantoNotesPerBar: null,
+        fastestStaccatoNotesPerBar: null,
+        fastestRepeatedNotesPerBar: null,
+        fastestOrnamentalNotesPerBar: null,
+      };
+      mockPrismaInstance.store.section.push({
+        id: "sec-2",
+        movementId: "mov-1",
+        rank: 2,
+        metreNumerator: 3,
+        metreDenominator: 4,
+        tempoIndicationId: "tempo-1",
+      });
+
+      // Baseline: sec-1 (1), sec-2 (2)
+      const baseline = buildValidState();
+      baseline.pieceVersions![0].movements![0].sections!.push(sec2);
+      mockGetReviewBaseline.mockResolvedValue({
+        review: {
+          id: REVIEW_ID,
+          creatorId: USER_ID,
+          state: REVIEW_STATE.IN_REVIEW,
+          mMSourceId: MM_SOURCE_ID,
+        },
+        mMSource: { id: MM_SOURCE_ID, title: "Symphony No. 5 Edition" },
+        baseline,
+        globallyReviewed: {
+          personIds: [],
+          organizationIds: [],
+          collectionIds: [],
+          pieceIds: [],
+          pieceVersionIds: [],
+        },
+      });
+
+      // State: sec-1 (1), sec-new (2), sec-2 (3)
+      const state = buildValidState();
+      state.pieceVersions![0].movements![0].sections!.push(
+        { ...sec2, id: "sec-new", rank: 2, metreNumerator: 4 },
+        { ...sec2, rank: 3 },
+      );
+
+      const req: any = { json: async () => ({ feedFormState: state }) };
+      const res = await submitPost(req, {
+        params: Promise.resolve({ reviewId: REVIEW_ID }),
+      });
+      expect(res.status).toBe(200);
+
+      const ranksById = Object.fromEntries(
+        mockPrismaInstance.store.section
+          .filter((r) => r.movementId === "mov-1")
+          .map((r) => [r.id, r.rank]),
+      );
+      expect(ranksById).toEqual({ "sec-1": 1, "sec-new": 2, "sec-2": 3 });
+    });
+
     it("performs fork when a pieceVersion is modified and shared with another source", async () => {
       // Simulate that pv-1 is also shared with another source "src-other"
       mockPrismaInstance.store.mMSourcesOnPieceVersions.push({
